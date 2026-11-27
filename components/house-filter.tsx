@@ -2,6 +2,7 @@
 
 import { useSession } from "@/components/session-provider";
 import { cn } from "@/lib/utils";
+import { houseInk } from "@/lib/config";
 
 /**
  * House filter chips. Unlike the grade filter this one wears the house
@@ -52,7 +53,7 @@ export function HouseFilter({
               "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
               !active && "bg-stone-100 text-stone-600 hover:bg-stone-200"
             )}
-            style={active ? { backgroundColor: h.color, color: "white" } : undefined}
+            style={active ? { backgroundColor: houseInk(h.color), color: "white" } : undefined}
           >
             {!active && (
               <span

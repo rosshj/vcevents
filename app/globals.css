@@ -14,7 +14,7 @@
 
   /* Theme tokens for the vendored Bklit charts (components/bklit), mapped
      to the app's stone palette. --chart-1..4 follow the validated house
-     display order (Aquinas, Loyola, Brebeuf, Xavier). */
+     display order (Cork, Dublin, Limerick, Waterford). */
   --border: #e7e5e4;
   --chart-background: #ffffff;
   --chart-foreground: #292524;
@@ -33,10 +33,10 @@
   --chart-marker-foreground: #292524;
   --chart-marker-badge-background: #292524;
   --chart-marker-badge-foreground: #ffffff;
-  --chart-1: #b91c1c;
-  --chart-2: #047857;
-  --chart-3: #1d4ed8;
-  --chart-4: #b45309;
+  --chart-1: #c4203b;
+  --chart-2: #305cde;
+  --chart-3: #009a44;
+  --chart-4: #87ceeb;
   --chart-5: #78716c;
   --legend: #ffffff;
   --legend-foreground: #292524;

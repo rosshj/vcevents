@@ -14,7 +14,7 @@ import { canManageHouses, canViewStudents } from "@/lib/permissions";
 import { repo } from "@/lib/repo";
 import { DATA_CHANGED_EVENT, notifyDataChanged } from "@/lib/data-events";
 import { formatEventDate } from "@/lib/format";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 import type { House, SchoolEvent } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
@@ -160,7 +160,7 @@ function HouseDetail() {
 
   const { house, points, rank, members, schoolSize, eventRows } = data;
   const wins = eventRows.filter((r) => r.won).length;
-  const deep = `color-mix(in srgb, ${house.color} 80%, black)`;
+  const deep = houseInk(house.color);
 
   const remove = async () => {
     try {
@@ -186,7 +186,7 @@ function HouseDetail() {
         <div className="flex items-center gap-3">
           <span
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-black text-white"
-            style={{ backgroundColor: house.color }}
+            style={{ backgroundColor: deep }}
           >
             {rank}
           </span>
@@ -197,7 +197,7 @@ function HouseDetail() {
                 <Crown className="h-4 w-4 text-amber-500" />
               )}
             </p>
-            <p className="text-xs font-semibold" style={{ color: house.color }}>
+            <p className="text-xs font-semibold" style={{ color: deep }}>
               {rank === 1 ? "Leading the school" : `Rank ${rank} of the school`}
             </p>
           </div>

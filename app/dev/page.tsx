@@ -16,7 +16,7 @@ import { Screen } from "@/components/guard";
 import { usePageChrome } from "@/components/page-header";
 import { useFlags } from "@/components/flags-provider";
 import { ConfirmButton } from "@/components/ui/confirm-button";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 const ROLES: Role[] = [
@@ -235,7 +235,7 @@ export default function DevPage() {
       >
         <span
           className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-black text-white"
-          style={{ backgroundColor: accent }}
+          style={{ backgroundColor: houseInk(accent) }}
         >
           {displayName
             .split(" ")

@@ -32,12 +32,13 @@ import type { House } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /**
- * House display order for charts: keeps Loyola and Xavier non-adjacent so
+ * House display order for charts: keeps Cork and Limerick (red/green, the
+ * weak pair for deuteranopes) non-adjacent so
  * every neighboring pair clears CVD separation (validated); each house
  * always keeps its own color, and text labels back the colors everywhere.
  */
 export function chartHouseOrder(houses: House[]): House[] {
-  const order = ["aquinas", "loyola", "brebeuf", "xavier"];
+  const order = ["cork", "dublin", "limerick", "waterford"];
   return [...houses].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 

@@ -9,6 +9,7 @@ import { useThemeColor } from "@/components/use-theme-color";
 import { repo } from "@/lib/repo";
 import { currentWindow, encodePassPayload, msLeftInWindow } from "@/lib/qr";
 import type { SchoolEvent } from "@/lib/types";
+import { houseInk } from "@/lib/config";
 
 function PassScreen() {
   const { currentStudent, houseById } = useSession();
@@ -56,7 +57,7 @@ function PassScreen() {
   }, [currentStudent, windowNo]);
 
   const house = currentStudent ? houseById(currentStudent.houseId) : undefined;
-  const color = house?.color ?? "#292524";
+  const color = houseInk(house?.color ?? "#292524");
   useThemeColor(currentStudent ? color : "#ffffff");
 
   if (!currentStudent) {
