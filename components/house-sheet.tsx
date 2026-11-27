@@ -12,17 +12,19 @@ import { Field } from "@/components/ui/field";
 import { BottomSheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { houseInk } from "@/lib/config";
 
 /**
  * House colors are the app's only saturation — every chart, chip, and
- * fingerprint strip reads from them. These are picked to stay distinct
- * from each other and to clear contrast on white at text weight.
+ * fingerprint strip reads from them. The first four are the crest colors;
+ * the rest stay distinct from them. Text on or in a house color goes
+ * through houseInk(), so light picks like Waterford's sky blue stay legible.
  */
 const HOUSE_PALETTE = [
-  "#B91C1C",
-  "#B45309",
-  "#047857",
-  "#1D4ED8",
+  "#C4203B",
+  "#305CDE",
+  "#009A44",
+  "#87CEEB",
   "#6D28D9",
   "#BE185D",
   "#0F766E",
@@ -89,7 +91,7 @@ function HouseForm({
       <Field label="Name" htmlFor="house-name">
         <Input
           id="house-name"
-          placeholder="e.g. Loyola"
+          placeholder="e.g. Limerick"
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="h-12"
@@ -133,14 +135,14 @@ function HouseForm({
       >
         <span
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-black text-white"
-          style={{ backgroundColor: color }}
+          style={{ backgroundColor: houseInk(color) }}
         >
           {name.trim().slice(0, 2).toUpperCase() || "??"}
         </span>
         <div className="min-w-0">
           <p
             className="truncate font-extrabold"
-            style={{ color: `color-mix(in srgb, ${color} 80%, black)` }}
+            style={{ color: houseInk(color) }}
           >
             {name.trim() || "House name"}
           </p>

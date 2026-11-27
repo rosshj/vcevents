@@ -3,6 +3,7 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { useSession } from "@/components/session-provider";
+import { houseInk } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
 /** The chip that stands for "no house filter". */
@@ -68,7 +69,7 @@ export function HouseFilter({
               )}
               style={
                 state.pressed
-                  ? { backgroundColor: h.color, color: "white" }
+                  ? { backgroundColor: houseInk(h.color), color: "white" }
                   : undefined
               }
             >

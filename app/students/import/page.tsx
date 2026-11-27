@@ -29,7 +29,7 @@ function ImportScreen() {
       >
         <Textarea
           id="csv"
-          placeholder={"Liam,Tremblay,9,Loyola,412907\nNoah,Chen,10,Xavier,388214"}
+          placeholder={"Liam,Tremblay,9,Limerick,412907\nNoah,Chen,10,Waterford,388214"}
           value={csv}
           onChange={(e) => {
             setCsv(e.target.value);

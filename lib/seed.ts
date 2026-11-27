@@ -19,7 +19,7 @@ export interface Db {
   staff: StaffUser[];
 }
 
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 /** Deterministic PRNG so "reset data" always rebuilds the same world. */
 function mulberry32(seed: number) {
@@ -144,13 +144,13 @@ export function buildSeedDb(): Db {
   ];
 
   // Check-ins for the past events. Houses and grades get distinct
-  // personalities so the reports have real texture: Loyola shows up in
-  // force, Aquinas is struggling, grade 9 dips, seniors carry.
+  // personalities so the reports have real texture: Limerick shows up in
+  // force, Cork is struggling, grade 9 dips, seniors carry.
   const houseFactor: Record<string, number> = {
-    loyola: 1.3,
-    brebeuf: 1.05,
-    xavier: 0.9,
-    aquinas: 0.62,
+    limerick: 1.3,
+    dublin: 1.05,
+    waterford: 0.9,
+    cork: 0.62,
   };
   const gradeFactor: Record<number, number> = {
     7: 0.72,
@@ -206,14 +206,14 @@ export function buildSeedDb(): Db {
     return d.toISOString();
   };
   const awards: PointAward[] = [
-    { eventId: "evt_bbq", houseId: "loyola", points: 400, note: "Highest turnout and ran the grill crew" },
-    { eventId: "evt_bbq", houseId: "brebeuf", points: 300, note: "Second in turnout, strong setup help" },
-    { eventId: "evt_bbq", houseId: "xavier", points: 200, note: "Solid showing" },
-    { eventId: "evt_bbq", houseId: "aquinas", points: 100, note: "Lower turnout this time" },
-    { eventId: "evt_terryfox", houseId: "aquinas", points: 160, note: "Top fundraising per runner" },
-    { eventId: "evt_terryfox", houseId: "xavier", points: 120, note: "Best turnout on the day" },
-    { eventId: "evt_terryfox", houseId: "loyola", points: 80, note: "Good spirit section" },
-    { eventId: "evt_terryfox", houseId: "brebeuf", points: 40, note: "Participation" },
+    { eventId: "evt_bbq", houseId: "limerick", points: 400, note: "Highest turnout and ran the grill crew" },
+    { eventId: "evt_bbq", houseId: "dublin", points: 300, note: "Second in turnout, strong setup help" },
+    { eventId: "evt_bbq", houseId: "waterford", points: 200, note: "Solid showing" },
+    { eventId: "evt_bbq", houseId: "cork", points: 100, note: "Lower turnout this time" },
+    { eventId: "evt_terryfox", houseId: "cork", points: 160, note: "Top fundraising per runner" },
+    { eventId: "evt_terryfox", houseId: "waterford", points: 120, note: "Best turnout on the day" },
+    { eventId: "evt_terryfox", houseId: "limerick", points: 80, note: "Good spirit section" },
+    { eventId: "evt_terryfox", houseId: "dublin", points: 40, note: "Participation" },
   ].map((a, i) => ({
     ...a,
     id: `awd_seed_${i + 1}`,

@@ -9,7 +9,7 @@ import { usePageHeader } from "@/components/page-header";
 import { canAwardPoints } from "@/lib/permissions";
 import { repo } from "@/lib/repo";
 import { formatEventDate } from "@/lib/format";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 import type { SchoolEvent } from "@/lib/types";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -168,7 +168,7 @@ function AwardScreen() {
               <div className="min-w-0 flex-1">
                 <p
                   className="font-bold"
-                  style={{ color: `color-mix(in srgb, ${h.color} 80%, black)` }}
+                  style={{ color: houseInk(h.color) }}
                 >
                   {h.name}
                 </p>
@@ -219,7 +219,7 @@ function AwardScreen() {
           Note <span className="text-red-600">*</span>
         </label>
         <Textarea
-          placeholder="e.g. Loyola ran setup and had the best turnout"
+          placeholder="e.g. Limerick ran setup and had the best turnout"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />

@@ -51,7 +51,7 @@ await page.screenshot({ path: SHOTS + "/01-pass.png" });
 await page.goto(BASE + "/leaderboard", { waitUntil: "networkidle" });
 await page.waitForSelector("text=House Standings");
 const lb = await page.textContent("body");
-check("leaderboard: Loyola present", lb.includes("Loyola"));
+check("leaderboard: Limerick present", lb.includes("Limerick"));
 check("leaderboard: has points", /points/i.test(lb));
 await page.screenshot({ path: SHOTS + "/02-leaderboard.png" });
 
@@ -273,7 +273,7 @@ check(
   /points awarded for/i.test(await page.textContent("body"))
 );
 
-// Aquinas: 410 (edited BBQ) + 160 (Terry Fox) = 570 total on the leaderboard
+// Cork: 410 (edited BBQ) + 160 (Terry Fox) = 570 total on the leaderboard
 await page.goto(BASE + "/leaderboard", { waitUntil: "networkidle" });
 check("award: leaderboard updated", (await page.textContent("body")).includes("570"));
 
@@ -283,7 +283,7 @@ await page.waitForSelector("text=Students");
 check("students: total ~600", /\d{3} students/.test(await page.textContent("body")));
 await page.click('a[href="/students/import"]');
 await page.waitForURL("**/students/import", { timeout: 5000 });
-await page.fill("#csv", "Testy,McTestface,9,Loyola,999111");
+await page.fill("#csv", "Testy,McTestface,9,Limerick,999111");
 await page.click('button:has-text("Import")');
 await page.waitForSelector("text=Imported 1 student", { timeout: 5000 });
 check("students: CSV import works", true);
@@ -306,7 +306,7 @@ check(
 );
 await page.fill("#student-first", "Pendy");
 await page.fill("#student-last", "Pendington");
-await page.click('[role="dialog"] [role="radio"]:has-text("Xavier")');
+await page.click('[role="dialog"] [role="radio"]:has-text("Waterford")');
 await page.fill("#student-number", "999222");
 await page.click('button:has-text("Add student")');
 await page.waitForSelector("#student-first", { state: "detached", timeout: 5000 });
@@ -316,7 +316,7 @@ await page.waitForTimeout(600);
 const addedRow = await page.textContent("body");
 check(
   "students: manual add shows pending badge",
-  addedRow.includes("pending") && addedRow.includes("Xavier")
+  addedRow.includes("pending") && addedRow.includes("Waterford")
 );
 
 // student detail via row tap

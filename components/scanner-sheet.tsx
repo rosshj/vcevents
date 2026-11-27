@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
+import { houseInk } from "@/lib/config";
 
 /**
  * The check-in sheet. Expanded, it handles every way of checking someone
@@ -1285,7 +1286,7 @@ function ScanOverlay({
       {houseName && (
         <span
           className="mt-1 rounded-full px-4 py-1.5 text-sm font-bold text-white shadow"
-          style={{ backgroundColor: houseColor }}
+          style={{ backgroundColor: houseColor && houseInk(houseColor) }}
         >
           {houseName}
         </span>

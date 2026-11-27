@@ -42,7 +42,7 @@ import {
   formatTime,
   relativeTime,
 } from "@/lib/format";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 import type { Checkin, SchoolEvent, Student } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
@@ -307,14 +307,14 @@ function EventDetail() {
               <p
                 className="text-[15px] font-extrabold"
                 style={{
-                  color: `color-mix(in srgb, ${leader.house.color} 80%, black)`,
+                  color: houseInk(leader.house.color),
                 }}
               >
                 {leader.house.name} won the day
               </p>
               <p
                 className="text-xs font-semibold"
-                style={{ color: leader.house.color }}
+                style={{ color: houseInk(leader.house.color) }}
               >
                 {leader.count} check-ins
                 {total > 0 && <> · {Math.round((leader.count / total) * 100)}% of turnout</>}

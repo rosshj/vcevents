@@ -13,7 +13,7 @@ import { canManageHouses } from "@/lib/permissions";
 import type { LeaderboardRow } from "@/lib/types";
 import { Screen } from "@/components/guard";
 import { buttonVariants } from "@/components/ui/button";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 
 export default function LeaderboardPage() {
   const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
@@ -97,7 +97,7 @@ export default function LeaderboardPage() {
             >
               <div
                 className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-lg font-black text-white shadow-soft"
-                style={{ backgroundColor: row.house.color }}
+                style={{ backgroundColor: houseInk(row.house.color) }}
               >
                 {i + 1}
               </div>
@@ -105,7 +105,7 @@ export default function LeaderboardPage() {
                 <div className="flex items-center gap-1.5">
                   <p
                     className="text-lg font-extrabold"
-                    style={{ color: `color-mix(in srgb, ${row.house.color} 80%, black)` }}
+                    style={{ color: houseInk(row.house.color) }}
                   >
                     {row.house.name}
                   </p>
@@ -132,7 +132,7 @@ export default function LeaderboardPage() {
               <div className="shrink-0 text-right">
                 <p
                   className="text-2xl font-black tabular-nums"
-                  style={{ color: `color-mix(in srgb, ${row.house.color} 80%, black)` }}
+                  style={{ color: houseInk(row.house.color) }}
                 >
                   {row.points}
                 </p>
@@ -142,7 +142,7 @@ export default function LeaderboardPage() {
               </div>
               <ChevronRight
                 className="h-4 w-4 shrink-0"
-                style={{ color: row.house.color }}
+                style={{ color: houseInk(row.house.color) }}
               />
             </Link>
           </motion.div>

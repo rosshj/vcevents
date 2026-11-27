@@ -13,7 +13,7 @@ import { useSession } from "@/components/session-provider";
 import { METHOD_META } from "@/components/method-meta";
 import { repo } from "@/lib/repo";
 import { formatDateTime, formatEventDate } from "@/lib/format";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 import type { Checkin, SchoolEvent, Student } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -95,7 +95,8 @@ function SheetBody({
   }
 
   const house = houseById(student.houseId);
-  const color = house?.color ?? "#292524";
+  const crestColor = house?.color ?? "#292524";
+  const color = houseInk(crestColor);
   const alreadyInActive =
     activeEvent != null &&
     (history?.some((h) => h.checkin.eventId === activeEvent.id) ?? false);
@@ -135,7 +136,7 @@ function SheetBody({
         >
           <span
             className="flex h-[68px] w-[68px] items-center justify-center rounded-full text-xl font-black"
-            style={{ background: houseTint(color, 14), color }}
+            style={{ background: houseTint(crestColor, 14), color }}
           >
             {initials}
           </span>

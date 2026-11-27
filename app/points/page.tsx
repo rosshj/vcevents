@@ -8,7 +8,7 @@ import { usePageChrome } from "@/components/page-header";
 import { Guard, Screen } from "@/components/guard";
 import { repo } from "@/lib/repo";
 import { formatEventDate } from "@/lib/format";
-import { houseTint } from "@/lib/config";
+import { houseTint, houseInk } from "@/lib/config";
 import type { Checkin, SchoolEvent } from "@/lib/types";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +91,8 @@ function MyPoints() {
   }
 
   const house = houseById(currentStudent.houseId);
-  const color = house?.color ?? "#292524";
+  const crestColor = house?.color ?? "#292524";
+  const color = houseInk(crestColor);
 
   return (
     <Screen className="space-y-4">
@@ -148,7 +149,7 @@ function MyPoints() {
                 key={checkin.id}
                 href={event ? `/events/${event.id}` : "/points"}
                 className="flex items-center gap-3 rounded-3xl p-3.5 shadow-soft transition-opacity hover:opacity-90"
-                style={{ borderLeft: `4px solid ${color}`, background: houseTint(color, 4) }}
+                style={{ borderLeft: `4px solid ${crestColor}`, background: houseTint(crestColor, 4) }}
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-stone-900">
