@@ -42,6 +42,11 @@ Role gates mirror production:
 | CSV import, uninvolved report | ✓ | – | – | – |
 | Own pass / points / leaderboard | – | – | – | ✓ |
 
+## Platform direction
+
+Staying a web app, adding Apple Wallet and Google Wallet passes for
+students. See [docs/platform-plan.md](docs/platform-plan.md).
+
 ## Architecture notes for the Supabase swap
 
 - **All data access goes through `lib/repo.ts`** (`Repo` interface, async
@@ -53,7 +58,9 @@ Role gates mirror production:
 - **The QR pass payload** (`lib/qr.ts`) encodes `{sid, tw, sig}` with a
   60-second rotating time window. `sig` is a fake hash today; production
   swaps in a server-issued HMAC without changing the payload shape.
-- **House names/colors are placeholders** — configurable in `lib/config.ts`.
+- **Houses** (Cork, Dublin, Limerick, Waterford) and their crest colours
+  live in `lib/config.ts`. Use `houseInk()` for any text on or in a house
+  colour; Waterford's sky blue is too light for white text.
 - Scanning uses `@zxing/browser` (QR + Code 128/39, works in mobile Safari);
   QR rendering uses `qrcode`; the dev-page barcode uses `jsbarcode`.
 
