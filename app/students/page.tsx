@@ -10,6 +10,7 @@ import { canViewStudents } from "@/lib/permissions";
 import { repo } from "@/lib/repo";
 import { HouseFilter } from "@/components/house-filter";
 import { AlphabetRail } from "@/components/alphabet-rail";
+import { ScrollEdgeFades } from "@/components/scroll-edge-fades";
 import type { Student } from "@/lib/types";
 import {
   HereMark,
@@ -169,6 +170,7 @@ function StudentsScreen() {
 
   return (
     <>
+      <ScrollEdgeFades />
       {grouped && (
         <AlphabetRail
           letters={grouped.map((g) => g.letter)}
