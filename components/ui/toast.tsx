@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { Sheet } from "@silk-hq/components";
-import { Check, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, TriangleAlert, Undo2 } from "@/components/nucleo";
 import { cn } from "@/lib/utils";
 
 /**

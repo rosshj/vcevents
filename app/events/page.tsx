@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Trophy,
   TriangleAlert,
-} from "lucide-react";
+} from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { useEventSheet } from "@/components/event-sheet";
 import { usePageChrome } from "@/components/page-header";

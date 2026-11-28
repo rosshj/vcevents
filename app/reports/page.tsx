@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, UserX } from "lucide-react";
+import { ChevronRight, ClipboardList, UserX } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { usePageChrome } from "@/components/page-header";
 import { Guard, Screen } from "@/components/guard";

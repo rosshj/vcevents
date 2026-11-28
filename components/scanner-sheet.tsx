@@ -28,7 +28,7 @@ import {
   Search,
   TriangleAlert,
   Undo2,
-} from "lucide-react";
+} from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { GradeFilter, SlidingSegmented } from "@/components/grade-filter";
 import { useThemeColor } from "@/components/use-theme-color";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronRight, Crown, Pencil, Trash2, Trophy } from "lucide-react";
+import { ChevronRight, Crown, Pencil, Trash2, Trophy } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { useHouseSheet } from "@/components/house-sheet";
 import { useStudentSheet } from "@/components/student-sheet";

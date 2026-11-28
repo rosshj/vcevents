@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, TriangleAlert, UserCheck } from "lucide-react";
+import { CalendarDays, Check, TriangleAlert, UserCheck } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { METHOD_META } from "@/components/method-meta";
 import { repo } from "@/lib/repo";

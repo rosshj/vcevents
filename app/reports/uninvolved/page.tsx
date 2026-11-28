@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { useStudentSheet } from "@/components/student-sheet";
 import { Guard, Screen } from "@/components/guard";

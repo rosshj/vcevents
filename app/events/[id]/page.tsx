@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import NumberFlow from "@number-flow/react";
-import { ChevronRight, Pencil, Trophy, Undo2 } from "lucide-react";
+import { ChevronRight, Pencil, Trophy, Undo2 } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { METHOD_META } from "@/components/method-meta";
 import { useStudentSheet } from "@/components/student-sheet";
