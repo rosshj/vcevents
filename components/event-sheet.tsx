@@ -63,10 +63,19 @@ export function EventSheetProvider({
         componentId={BOTTOM_SHEET_IDS.event}
         title={editing ? "Edit event" : "New event"}
         content={
-          <>
-            <h2 className="mb-4 text-2xl font-bold text-stone-900">
-              {editing ? "Edit event" : "New event"}
-            </h2>
+          <div className="flex flex-col gap-[18px] pb-4">
+            <div className="flex items-center justify-between pt-1">
+              <h2 className="text-[22px] font-black tracking-[-0.02em] text-ink">
+                {editing ? "Edit event" : "New event"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-sm font-semibold text-ink-2 hover:text-ink"
+              >
+                Cancel
+              </button>
+            </div>
             <EventForm
               key={openCount}
               initial={editing ?? undefined}
@@ -80,7 +89,7 @@ export function EventSheetProvider({
                 router.push("/events");
               }}
             />
-          </>
+          </div>
         }
       >
         {children}

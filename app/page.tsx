@@ -16,7 +16,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto w-full max-w-md px-4 py-10">
-      <div className="h-32 animate-pulse rounded-2xl bg-stone-200/60" />
+      <div className="h-32 animate-pulse rounded-[26px] bg-card" />
     </div>
   );
 }

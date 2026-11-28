@@ -1,32 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import NumberFlow from "@number-flow/react";
-import { ChevronRight, Pencil, Trophy, Undo2 } from "@/components/nucleo";
+import { Pencil, Trophy, Undo2 } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { METHOD_META } from "@/components/method-meta";
 import { useStudentSheet } from "@/components/student-sheet";
 import { useEventSheet } from "@/components/event-sheet";
 import { useScanner } from "@/components/scanner-sheet";
 import { Screen } from "@/components/guard";
-import { usePageHeader } from "@/components/page-header";
+import { TOP_CONTROL, usePageHeader } from "@/components/page-header";
+import { HouseCrest } from "@/components/house-crest";
+import { ArrivalsChart, chartHouseOrder } from "@/components/report-charts";
+import { StudentGroup, StudentRow, studentMeta } from "@/components/student-row";
 import {
-  ArrivalsChart,
-  HousePie,
-  HouseSplitBar,
-  chartHouseOrder,
-} from "@/components/report-charts";
-import {
-  Legend,
-  LegendItemComponent,
-  LegendLabel,
-  LegendMarker,
-  LegendProgress,
-  LegendValue,
-  type LegendItemData,
-} from "@/components/bklit";
+  LiveDot,
+  Panel,
+  SectionLabel,
+  Tile,
+  TileChevron,
+  TileText,
+} from "@/components/ui/kit";
 import {
   canAwardPoints,
   canManageEvents,
@@ -42,9 +36,9 @@ import {
   formatTime,
   relativeTime,
 } from "@/lib/format";
-import { houseTint, houseInk } from "@/lib/config";
-import type { Checkin, SchoolEvent, Student } from "@/lib/types";
-import { Button } from "@/components/ui/button";
+import { houseVars } from "@/lib/config";
+import type { Checkin, House, SchoolEvent, Student } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
 
 interface CheckinRow {
@@ -73,6 +67,96 @@ function arrivalBuckets(
   }));
 }
 
+/** "0:58" — hours:minutes since the first check-in. */
+function elapsedLabel(ms: number) {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/**
+ * The event's turnout card: total, share of school, the house split as
+ * rounded segments, and a column per house — the leader on a raised tile.
+ */
+function EventSplit({
+  byHouse,
+  total,
+  schoolSize,
+}: {
+  byHouse: { house: House; count: number }[];
+  total: number;
+  schoolSize: number;
+}) {
+  const pct = schoolSize > 0 ? Math.round((total / schoolSize) * 100) : null;
+  const order = chartHouseOrder(byHouse.map((b) => b.house));
+  const sorted = [...byHouse].sort(
+    (a, b) =>
+      b.count - a.count ||
+      order.findIndex((h) => h.id === a.house.id) -
+        order.findIndex((h) => h.id === b.house.id)
+  );
+  const leaderId = total > 0 ? sorted[0]?.house.id : undefined;
+  return (
+    <Panel className="gap-3 p-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="flex items-baseline gap-2">
+          <span className="text-[44px] font-black leading-none tracking-[-0.02em] tabular-nums text-ink">
+            {total}
+          </span>
+          <span className="text-[15px] font-semibold text-ink-2">checked in</span>
+        </span>
+        {pct != null && (
+          <span className="text-[13px] font-semibold tabular-nums text-ink-3">
+            {pct}% of school
+          </span>
+        )}
+      </div>
+      <div className="flex h-2 gap-1" aria-hidden>
+        {total > 0 ? (
+          sorted
+            .filter((b) => b.count > 0)
+            .map((b) => (
+              <span
+                key={b.house.id}
+                className="rounded-full"
+                style={{ flex: b.count, backgroundColor: b.house.color }}
+              />
+            ))
+        ) : (
+          <span className="flex-1 rounded-full bg-track" />
+        )}
+      </div>
+      <div className="mt-0.5 grid grid-cols-4 gap-1">
+        {sorted.map(({ house, count }) => {
+          const lead = house.id === leaderId;
+          return (
+            <div
+              key={house.id}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-2xl pb-2.5 pt-3",
+                lead && "bg-raised"
+              )}
+              style={houseVars(house.color)}
+            >
+              <HouseCrest house={house} size={34} />
+              <span className="text-xl font-black leading-none tabular-nums text-ink">
+                {count}
+              </span>
+              <span
+                className={cn(
+                  "max-w-full truncate px-1 text-xs font-semibold leading-none",
+                  lead ? "text-house" : "text-ink-2"
+                )}
+              >
+                {house.name}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </Panel>
+  );
+}
+
 function EventDetail() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -85,32 +169,56 @@ function EventDetail() {
   const [awarded, setAwarded] = useState(0);
   const [schoolSize, setSchoolSize] = useState(0);
   const [version, setVersion] = useState(0);
-  // Ticks for the live feed's relative times and the pace stat.
+  // Ticks for the live feed's relative times and the elapsed clock.
   const [now, setNow] = useState(() => Date.now());
   const { openStudent } = useStudentSheet();
   const { openEditEvent } = useEventSheet();
   const { setProspect } = useScanner();
 
-  // Edit lives in the sticky header's utility row, icon-only.
+  const timing = event ? eventTiming(event.date) : null;
+  const total = rows?.length ?? 0;
+  const firstAt = useMemo(
+    () =>
+      rows && rows.length > 0
+        ? Math.min(...rows.map((r) => new Date(r.checkin.createdAt).getTime()))
+        : null,
+    [rows]
+  );
+
   const { role } = session;
   const headerActions = useMemo(
     () =>
       event && canManageEvents(role) ? (
         <button
+          type="button"
           onClick={() => openEditEvent(event)}
           aria-label="Edit"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-stone-600 transition-colors hover:bg-stone-200"
+          className={TOP_CONTROL}
         >
-          <Pencil className="h-4 w-4" />
+          <Pencil className="h-[18px] w-[18px]" />
         </button>
       ) : undefined,
     [event, role, openEditEvent]
   );
-  const headerSubtitle = event
-    ? `${formatEventDate(event.date)} · ${event.tier === "major" ? "Major" : "Minor"}${
-        eventTiming(event.date) === "past" ? " · Recap" : ""
-      }`
-    : undefined;
+  const elapsed = firstAt != null ? elapsedLabel(now - firstAt) : null;
+  const headerSubtitle = useMemo(() => {
+    if (!event) return undefined;
+    if (timing === "today") {
+      return elapsed ? (
+        <span className="inline-flex items-center gap-1.5 text-live">
+          <LiveDot />
+          Live · {elapsed}
+        </span>
+      ) : (
+        "Today · not started"
+      );
+    }
+    if (timing === "future") {
+      const d = daysUntil(event.date);
+      return `${formatEventDate(event.date)} · in ${d} day${d === 1 ? "" : "s"}`;
+    }
+    return `${formatEventDate(event.date)} · Recap`;
+  }, [event, timing, elapsed]);
   usePageHeader(event?.name ?? "Event", isStaff ? "/events" : "/points", {
     actions: headerActions,
     subtitle: headerSubtitle,
@@ -118,7 +226,7 @@ function EventDetail() {
 
   // Offer this event to the scanner bar ("Ready to scan") while viewing a
   // live or upcoming event. Keyed on id/date, not the object — refetches
-  // must not churn the prospect (that reset the bar's elapsed clock).
+  // must not churn the prospect.
   const evId = event?.id;
   const evDate = event?.date;
   useEffect(() => {
@@ -133,7 +241,6 @@ function EventDetail() {
     return () => clearInterval(t);
   }, [evDate]);
 
-  // Memoized: the live page re-renders on every pace tick.
   const byHouse = useMemo(
     () =>
       houses.map((h) => ({
@@ -143,9 +250,12 @@ function EventDetail() {
     [houses, rows]
   );
 
-  // Refetch when the student sheet checks someone in over this screen.
+  // Refetch when the student card or scanner checks someone in.
   useEffect(() => {
-    const bump = () => setVersion((v) => v + 1);
+    const bump = () => {
+      setVersion((v) => v + 1);
+      setNow(Date.now());
+    };
     window.addEventListener(DATA_CHANGED_EVENT, bump);
     return () => window.removeEventListener(DATA_CHANGED_EVENT, bump);
   }, []);
@@ -184,17 +294,12 @@ function EventDetail() {
   if (!event) {
     return (
       <Screen>
-        <div className="h-48 animate-pulse rounded-2xl bg-stone-200/60" />
+        <div className="h-48 animate-pulse rounded-[26px] bg-card" />
       </Screen>
     );
   }
 
-  const timing = eventTiming(event.date);
-  const leader = byHouse.reduce(
-    (best, b) => (b.count > (best?.count ?? 0) ? b : best),
-    null as (typeof byHouse)[number] | null
-  );
-
+  const past = timing === "past";
   const undo = async (checkinId: string) => {
     await repo.undoCheckin(checkinId);
     setVersion((v) => v + 1);
@@ -203,411 +308,183 @@ function EventDetail() {
     window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
   };
 
-  // ---------- Past events read as a recap, not an operating screen ----------
-  if (timing === "past") {
-    const checkinsList = (
-    <div>
-      <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-        Check-ins
-      </h2>
-      {!rows ? (
-        <div className="h-32 animate-pulse rounded-2xl bg-stone-200/60" />
-      ) : rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-stone-500">
-          Nobody checked in to this event.
-        </p>
-      ) : (
-        <div className="overflow-hidden rounded-3xl bg-white shadow-soft">
-          {rows.map(({ checkin, student }) => {
-            const house = student ? houseById(student.houseId) : undefined;
-            const method = METHOD_META[checkin.method];
-            return (
-              <div
-                key={checkin.id}
-                className="flex items-center gap-3 border-b border-stone-100 px-4 py-2 last:border-0"
-              >
-                <span
-                  className="h-3 w-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: house?.color ?? "#d6d3d1" }}
-                />
-                {student ? (
-                  <button
-                    onClick={() => openStudent(student.id)}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <p className="truncate text-sm font-semibold text-stone-900">
-                      {student.firstName} {student.lastName}
-                    </p>
-                    <p className="flex items-center gap-1 text-xs text-stone-500">
-                      <method.Icon className="h-3 w-3" />
-                      {method.label} · {formatTime(checkin.createdAt)} · Gr.{" "}
-                      {student.grade}
-                    </p>
-                  </button>
-                ) : (
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-stone-400">
-                      (student removed)
-                    </p>
-                  </div>
-                )}
-                {canUndoCheckin(session.role) && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => undo(checkin.id)}
-                    aria-label="Undo check-in"
-                  >
-                    <Undo2 className="h-4 w-4" />
-                    Undo
-                  </Button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
-    );
-
-    const total = rows?.length ?? 0;
-    const pct = schoolSize > 0 ? Math.round((total / schoolSize) * 100) : null;
-    const times = (rows ?? []).map((r) =>
-      new Date(r.checkin.createdAt).getTime()
-    );
-    const buckets = arrivalBuckets(times);
-    const peakBucket =
-      total >= 3
-        ? buckets.reduce((best, b) => (b.arrivals > best.arrivals ? b : best))
-        : null;
-    const methodCounts = { qr: 0, id_scan: 0, manual: 0 } as Record<
-      Checkin["method"],
-      number
-    >;
-    for (const r of rows ?? []) methodCounts[r.checkin.method] += 1;
-    const orderedHouses = chartHouseOrder(houses);
-    const pieRows = orderedHouses
-      .map((house) => ({
-        house,
-        count: byHouse.find((b) => b.house.id === house.id)?.count ?? 0,
-      }))
-      .filter((r) => r.count > 0);
-
-    return (
-      <Screen className="space-y-4">
-        {leader && leader.count > 0 && (
-          <div
-            className="flex items-center gap-3 rounded-3xl px-5 py-3.5"
-            style={{ background: houseTint(leader.house.color, 10) }}
-          >
-            <span className="text-2xl" aria-hidden>
-              👑
-            </span>
-            <div className="min-w-0">
-              <p
-                className="text-[15px] font-extrabold"
-                style={{
-                  color: houseInk(leader.house.color),
-                }}
-              >
-                {leader.house.name} won the day
-              </p>
-              <p
-                className="text-xs font-semibold"
-                style={{ color: houseInk(leader.house.color) }}
-              >
-                {leader.count} check-ins
-                {total > 0 && <> · {Math.round((leader.count / total) * 100)}% of turnout</>}
-              </p>
-            </div>
-          </div>
-        )}
-
-        <div className="grid grid-cols-3 gap-2 py-1 text-center">
-          <div>
-            <p className="text-2xl font-black tabular-nums text-stone-900">
-              {total}
-            </p>
-            <p className="text-xs text-stone-500">checked in</p>
-          </div>
-          <div>
-            <p className="text-2xl font-black tabular-nums text-stone-900">
-              {pct != null ? `${pct}%` : "–"}
-            </p>
-            <p className="text-xs text-stone-500">of school</p>
-          </div>
-          <div>
-            <p className="text-2xl font-black tabular-nums text-stone-900">
-              {peakBucket?.label ?? "–"}
-            </p>
-            <p className="text-xs text-stone-500">peak arrivals</p>
-          </div>
-        </div>
-
-        {buckets.length > 1 && (
-          <div className="rounded-3xl bg-white p-4 shadow-soft">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-stone-500">
-              Arrivals
-            </h2>
-            <ArrivalsChart buckets={buckets} />
-          </div>
-        )}
-
-        <div className="rounded-3xl bg-white p-4 shadow-soft">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-stone-500">
-            Attendance by house
-          </h2>
-          {pieRows.length > 0 ? (
-            <HousePie rows={pieRows} total={total} />
-          ) : (
-            <p className="py-4 text-center text-sm text-stone-500">
-              No check-ins recorded.
-            </p>
-          )}
-        </div>
-
-        {total > 0 && (
-          <div className="rounded-3xl bg-white p-4 shadow-soft">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-stone-500">
-              How they checked in
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(METHOD_META) as (keyof typeof METHOD_META)[]).map(
-                (m) => {
-                  const meta = METHOD_META[m];
-                  return (
-                    <span
-                      key={m}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-3 py-1.5 text-xs font-bold text-stone-700"
-                    >
-                      <meta.Icon className="h-3.5 w-3.5" />
-                      {meta.label}{" "}
-                      <span className="tabular-nums">
-                        {Math.round((methodCounts[m] / total) * 100)}%
-                      </span>
-                    </span>
-                  );
-                }
-              )}
-            </div>
-          </div>
-        )}
-
-        {awarded > 0 ? (
-          canAwardPoints(session.role) ? (
-            <Link
-              href={`/events/${event.id}/award`}
-              className="flex items-center justify-between rounded-3xl bg-emerald-100 px-5 py-3.5 text-sm font-extrabold text-emerald-700"
-            >
-              <span className="flex items-center gap-2">
-                <Trophy className="h-4 w-4" />
-                {awarded.toLocaleString()} of {event.pointsPool.toLocaleString()}{" "}
-                pts awarded
-              </span>
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          ) : (
-            <div className="flex items-center gap-2 rounded-3xl bg-emerald-100 px-5 py-3.5 text-sm font-extrabold text-emerald-700">
-              <Trophy className="h-4 w-4" />
-              {awarded.toLocaleString()} of {event.pointsPool.toLocaleString()}{" "}
-              pts awarded
-            </div>
-          )
-        ) : canAwardPoints(session.role) ? (
-          <Link
-            href={`/events/${event.id}/award`}
-            className="flex items-center justify-between rounded-3xl bg-amber-100 px-5 py-3.5 text-sm font-extrabold text-amber-800"
-          >
-            <span className="flex items-center gap-2">
-              <Trophy className="h-4 w-4" />
-              Award points (pool: {event.pointsPool.toLocaleString()})
-            </span>
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-        ) : total > 0 ? (
-          <div className="flex items-center gap-2 rounded-3xl bg-amber-100 px-5 py-3.5 text-sm font-extrabold text-amber-800">
-            <Trophy className="h-4 w-4" />
-            Points pool unspent
-          </div>
-        ) : null}
-
-        {isStaff && checkinsList}
-      </Screen>
-    );
-  }
-
-  // ---------- Today / upcoming: the live scoreboard ----------
-  const isToday = timing === "today";
-  const total = rows?.length ?? 0;
-  const pct = schoolSize > 0 ? Math.round((total / schoolSize) * 100) : null;
-  const recent = isToday
-    ? (rows ?? []).filter(
-        (r) => now - new Date(r.checkin.createdAt).getTime() < 900_000
-      ).length
-    : 0;
-  const standings = [...byHouse].sort((a, b) => b.count - a.count);
-  const legendItems: LegendItemData[] = standings.map((b, i) => ({
-    label: `${b.house.name}${i === 0 && b.count > 0 ? " 👑" : ""}`,
-    value: b.count,
-    maxValue: Math.max(standings[0]?.count ?? 0, 1),
-    color: b.house.color,
-  }));
+  const leader = byHouse.reduce(
+    (best, b) => (b.count > (best?.count ?? 0) ? b : best),
+    null as (typeof byHouse)[number] | null
+  );
   const feedRows = [...(rows ?? [])].sort((a, b) =>
     b.checkin.createdAt.localeCompare(a.checkin.createdAt)
   );
 
+  // Recap extras.
+  const buckets = past
+    ? arrivalBuckets((rows ?? []).map((r) => new Date(r.checkin.createdAt).getTime()))
+    : [];
+  const peakBucket =
+    past && total >= 3
+      ? buckets.reduce((best, b) => (b.arrivals > best.arrivals ? b : best))
+      : null;
+  const methodCounts = { qr: 0, id_scan: 0, manual: 0 } as Record<
+    Checkin["method"],
+    number
+  >;
+  for (const r of rows ?? []) methodCounts[r.checkin.method] += 1;
+
+  const canUndo = canUndoCheckin(session.role);
+
   return (
-    <Screen className="space-y-4">
-      {/* Box score — the same treatment as the sheet and the recap. */}
-      <div className="grid grid-cols-3 gap-2 py-1 text-center">
-        <div>
-          <NumberFlow
-            value={total}
-            className="text-2xl font-black tabular-nums text-stone-900"
+    <Screen className="flex flex-col gap-3">
+      <EventSplit byHouse={byHouse} total={total} schoolSize={schoolSize} />
+
+      {past && leader && leader.count > 0 && (
+        <Tile className="bg-house-card" style={houseVars(leader.house.color)}>
+          <Trophy className="text-house h-5 w-5 shrink-0" />
+          <TileText
+            title={
+              <span className="text-house font-extrabold">
+                {leader.house.name} won the day
+              </span>
+            }
+            sub={
+              <>
+                {leader.count} check-ins
+                {total > 0 && (
+                  <> · {Math.round((leader.count / total) * 100)}% of turnout</>
+                )}
+              </>
+            }
           />
-          <p className="text-xs text-stone-500">checked in</p>
-        </div>
-        <div>
-          <p className="text-2xl font-black tabular-nums text-stone-900">
-            {pct != null ? `${pct}%` : "–"}
-          </p>
-          <p className="text-xs text-stone-500">of school</p>
-        </div>
-        {isToday ? (
-          <div>
-            <p className="text-2xl font-black tabular-nums text-stone-900">
-              {total > 0 ? `+${recent}` : "—"}
-            </p>
-            <p className="text-xs text-stone-500">
-              {total > 0 ? "last 15 min" : "doors not open"}
-            </p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-2xl font-black tabular-nums text-stone-900">
-              {daysUntil(event.date)}d
-            </p>
-            <p className="text-xs text-stone-500">until start</p>
-          </div>
-        )}
-      </div>
+        </Tile>
+      )}
 
       {timing === "future" && event.tier === "major" && (
-        <div className="flex justify-center">
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
-            <Trophy className="h-3.5 w-3.5" />
-            {event.pointsPool.toLocaleString()} pts at stake
-          </span>
-        </div>
-      )}
-
-      <div className="rounded-3xl bg-white p-4 shadow-soft">
-        <h2 className="mb-3 text-xs font-bold uppercase tracking-wide text-stone-500">
-          House race
-        </h2>
-        {total > 0 ? (
-          <HouseSplitBar
-            segments={chartHouseOrder(houses).map((h) => ({
-              color: h.color,
-              count: byHouse.find((b) => b.house.id === h.id)?.count ?? 0,
-            }))}
-            total={total}
-            className="mb-4 h-3 rounded-full"
+        <Tile>
+          <Trophy className="h-5 w-5 shrink-0 text-ink-2" />
+          <TileText
+            title={`${event.pointsPool.toLocaleString()} points at stake`}
+            sub="Major event"
           />
-        ) : (
-          <div className="mb-4 h-3 rounded-full bg-stone-100" />
-        )}
-        <Legend items={legendItems}>
-          <LegendItemComponent className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1">
-            <LegendMarker />
-            <LegendLabel />
-            <LegendValue />
-            <div className="col-span-full">
-              <LegendProgress />
-            </div>
-          </LegendItemComponent>
-        </Legend>
-      </div>
-
-      {canAwardPoints(session.role) && (
-        <Link
-          href={`/events/${event.id}/award`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-4 py-2 text-xs font-bold text-stone-700 hover:bg-stone-200"
-        >
-          <Trophy className="h-3.5 w-3.5" />
-          {awarded > 0
-            ? `Points awarded · ${awarded} of ${event.pointsPool}`
-            : `Award points · pool ${event.pointsPool}`}
-        </Link>
+        </Tile>
       )}
 
-      {isStaff && (
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Check-ins{isToday ? " · live" : ""}
-        </h2>
-        {!rows ? (
-          <div className="h-32 animate-pulse rounded-2xl bg-stone-200/60" />
-        ) : feedRows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-stone-500">
-            {isToday
-              ? "Nobody's checked in yet — tap the bar below to start scanning."
-              : "Nobody's checked in yet."}
-          </p>
-        ) : (
-          <div className="overflow-hidden rounded-3xl bg-white shadow-soft">
-            {feedRows.map(({ checkin, student }) => {
-              const house = student ? houseById(student.houseId) : undefined;
-              const method = METHOD_META[checkin.method];
+      {canAwardPoints(session.role) ? (
+        <Tile href={`/events/${event.id}/award`}>
+          <Trophy className="h-5 w-5 shrink-0 text-ink-2" />
+          <TileText
+            title={awarded > 0 ? "Points awarded" : "Award points"}
+            sub={
+              awarded > 0
+                ? `${awarded.toLocaleString()} of ${event.pointsPool.toLocaleString()} points`
+                : `${event.pointsPool.toLocaleString()} points in the pool`
+            }
+          />
+          <TileChevron />
+        </Tile>
+      ) : (
+        past &&
+        awarded > 0 && (
+          <Tile>
+            <Trophy className="h-5 w-5 shrink-0 text-ink-2" />
+            <TileText
+              title={`${awarded.toLocaleString()} points awarded`}
+              sub={`of a ${event.pointsPool.toLocaleString()}-point pool`}
+            />
+          </Tile>
+        )
+      )}
+
+      {past && buckets.length > 1 && (
+        <Panel>
+          <div className="flex items-baseline justify-between">
+            <SectionLabel inCard>Arrivals</SectionLabel>
+            {peakBucket && (
+              <span className="text-xs font-semibold text-ink-2">
+                Peak {peakBucket.label}
+              </span>
+            )}
+          </div>
+          <ArrivalsChart buckets={buckets} />
+        </Panel>
+      )}
+
+      {past && total > 0 && (
+        <Panel>
+          <SectionLabel inCard>How they checked in</SectionLabel>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(METHOD_META) as (keyof typeof METHOD_META)[]).map((m) => {
+              const meta = METHOD_META[m];
               return (
-                <div
-                  key={checkin.id}
-                  className="flex items-center gap-3 border-b border-stone-100 px-4 py-2 last:border-0"
+                <span
+                  key={m}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-raised px-3 text-xs font-bold text-ink-soft"
                 >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full"
-                    style={{ backgroundColor: house?.color ?? "#d6d3d1" }}
-                  />
-                  {student ? (
-                    <button
-                      onClick={() => openStudent(student.id)}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <p className="truncate text-sm font-semibold text-stone-900">
-                        {student.firstName} {student.lastName}
-                      </p>
-                      <p className="flex items-center gap-1 text-xs text-stone-500">
-                        <method.Icon className="h-3 w-3" />
-                        {method.label} · Gr. {student.grade}
-                      </p>
-                    </button>
-                  ) : (
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-stone-400">
-                        (student removed)
-                      </p>
-                    </div>
-                  )}
-                  <span className="shrink-0 text-xs tabular-nums text-stone-400">
-                    {relativeTime(checkin.createdAt, now)}
+                  <meta.Icon className="h-3.5 w-3.5" />
+                  {meta.label}
+                  <span className="tabular-nums text-ink-2">
+                    {Math.round((methodCounts[m] / total) * 100)}%
                   </span>
-                  {canUndoCheckin(session.role) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => undo(checkin.id)}
-                      aria-label="Undo check-in"
-                    >
-                      <Undo2 className="h-4 w-4" />
-                      Undo
-                    </Button>
-                  )}
-                </div>
+                </span>
               );
             })}
           </div>
-        )}
-      </div>
+        </Panel>
+      )}
+
+      {isStaff && (
+        <div className="mt-1">
+          <SectionLabel>{past ? "Check-ins" : "Latest"}</SectionLabel>
+          {!rows ? (
+            <div className="h-32 animate-pulse rounded-[22px] bg-card" />
+          ) : feedRows.length === 0 ? (
+            <p className="rounded-[20px] bg-card px-4 py-6 text-center text-sm text-ink-2">
+              {timing === "today"
+                ? "Nobody's checked in yet — open the scanner below to start."
+                : "Nobody checked in."}
+            </p>
+          ) : (
+            <StudentGroup tiles>
+              {feedRows.map(({ checkin, student }) => {
+                const house = student ? houseById(student.houseId) : undefined;
+                const when = past
+                  ? formatTime(checkin.createdAt)
+                  : relativeTime(checkin.createdAt, now);
+                return (
+                  <StudentRow
+                    key={checkin.id}
+                    color={house?.color}
+                    name={
+                      student
+                        ? `${student.firstName} ${student.lastName}`
+                        : "(student removed)"
+                    }
+                    meta={student ? studentMeta(student.grade, house?.name) : undefined}
+                    onClick={student ? () => openStudent(student.id) : undefined}
+                    rightInteractive={canUndo}
+                    className="min-h-[72px] py-2.5"
+                    right={
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="text-[13px] font-semibold tabular-nums text-ink-2">
+                          {when}
+                        </span>
+                        {canUndo && (
+                          <button
+                            type="button"
+                            onClick={() => void undo(checkin.id)}
+                            aria-label="Undo check-in"
+                            title="Undo check-in"
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-ink-2 transition-colors hover:bg-raised-2 hover:text-ink"
+                          >
+                            <Undo2 className="h-[15px] w-[15px]" />
+                          </button>
+                        )}
+                      </span>
+                    }
+                  />
+                );
+              })}
+            </StudentGroup>
+          )}
+        </div>
       )}
     </Screen>
   );

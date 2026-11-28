@@ -3,21 +3,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400/60 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-3/60 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.97] [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default:
-          "bg-stone-900 text-stone-50 shadow-soft hover:bg-stone-700 active:bg-stone-800",
-        secondary: "bg-stone-900/8 text-stone-900 hover:bg-stone-900/15",
-        outline: "bg-stone-100 text-stone-900 hover:bg-stone-200",
-        ghost: "text-stone-700 hover:bg-stone-900/8",
+        default: "bg-prim text-prim-fg hover:opacity-90",
+        secondary: "bg-raised text-ink hover:bg-raised-2",
+        outline: "bg-card text-ink hover:bg-raised",
+        ghost: "text-ink-soft hover:bg-card",
         destructive: "bg-red-600 text-white shadow-soft hover:bg-red-700",
       },
       size: {
         default: "h-11 px-5 py-2",
         sm: "h-9 px-4 text-xs",
-        lg: "h-13 px-7 text-base",
+        lg: "h-[54px] px-7 text-base font-bold [&_svg]:size-[18px]",
         icon: "h-11 w-11",
       },
     },

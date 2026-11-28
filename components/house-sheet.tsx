@@ -4,13 +4,14 @@ import { createContext, useCallback, useContext, useState } from "react";
 import { repo } from "@/lib/repo";
 import { notifyDataChanged } from "@/lib/data-events";
 import type { House } from "@/lib/types";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
 import { BOTTOM_SHEET_IDS, BottomSheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { houseInk } from "@/lib/config";
+import { houseVars } from "@/lib/config";
+import { HouseCrest } from "@/components/house-crest";
+import { BIG_BUTTON } from "@/components/ui/kit";
 
 /**
  * House colors are the app's only saturation — every chart, chip, and
@@ -81,8 +82,8 @@ function HouseForm({
   };
 
   return (
-    <div className="space-y-5">
-      <h2 className="text-2xl font-bold text-stone-900">
+    <div className="flex flex-col gap-[18px] pb-4">
+      <h2 className="pt-1 text-[22px] font-black tracking-[-0.02em] text-ink">
         {editing ? "Edit house" : "New house"}
       </h2>
 
@@ -92,7 +93,6 @@ function HouseForm({
           placeholder="e.g. Limerick"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="h-12"
         />
       </Field>
 
@@ -113,7 +113,7 @@ function HouseForm({
               className={cn(
                 "h-11 w-11 rounded-full transition-transform",
                 color === c
-                  ? "ring-2 ring-stone-900 ring-offset-2"
+                  ? "ring-2 ring-ink ring-offset-2 ring-offset-sheet"
                   : "hover:scale-105"
               )}
               style={{ backgroundColor: c }}
@@ -123,35 +123,34 @@ function HouseForm({
       </Field>
 
       <div
-        className="flex items-center gap-3 rounded-2xl p-4"
-        style={{ background: `color-mix(in srgb, ${color} 10%, white)` }}
+        className="bg-house-card flex items-center gap-3 rounded-[22px] p-3"
+        style={houseVars(color)}
       >
-        <span
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-black text-white"
-          style={{ backgroundColor: houseInk(color) }}
-        >
-          {name.trim().slice(0, 2).toUpperCase() || "??"}
-        </span>
+        <HouseCrest
+          house={{
+            id: editing?.id ?? "new",
+            name: name.trim() || "House",
+            color,
+          }}
+          size={40}
+        />
         <div className="min-w-0">
-          <p
-            className="truncate font-extrabold"
-            style={{ color: houseInk(color) }}
-          >
+          <p className="text-house truncate font-extrabold">
             {name.trim() || "House name"}
           </p>
-          <p className="text-xs text-stone-500">Preview</p>
+          <p className="text-xs text-ink-2">Preview</p>
         </div>
       </div>
 
       {error && (
-        <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+        <p className="rounded-2xl bg-danger-bg px-4 py-3 text-sm font-medium text-danger">
           {error}
         </p>
       )}
 
-      <Button size="lg" className="w-full" onClick={submit} disabled={saving}>
+      <button type="button" className={BIG_BUTTON} onClick={submit} disabled={saving}>
         {editing ? "Save house" : "Create house"}
-      </Button>
+      </button>
     </div>
   );
 }

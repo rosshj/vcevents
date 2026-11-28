@@ -58,6 +58,8 @@ export interface StaffUser {
   id: string;
   name: string;
   role: StaffRole;
+  /** The house this staff member belongs to (directors run one). */
+  houseId?: string;
 }
 
 /** Mock-auth session; in production this comes from Supabase auth. */

@@ -16,10 +16,10 @@ import { cn } from "@/lib/utils";
  * focused input clear of it. That combination is what makes forms usable
  * in a sheet on iOS.
  *
- * The sheet hugs its content (capped at 92dvh). The white surface lives
+ * The sheet hugs its content (capped at 92dvh). The surface lives
  * on `<Sheet.BleedingBackground>`, not the content box — it extends
  * beyond the bottom edge so pulling the sheet up past its height shows
- * white instead of a gap.
+ * the surface instead of a gap.
  *
  * Width discipline: iOS occasionally feeds Silk a stale viewport width
  * (the same standalone quirk AppShell nudges around), which showed up as
@@ -91,6 +91,9 @@ export function BottomSheet({
   title,
   componentId,
   flush = false,
+  fit = false,
+  surfaceClassName,
+  surfaceStyle,
   className,
   content,
   children,
@@ -105,6 +108,11 @@ export function BottomSheet({
    * floats over the content (for covers that reach the sheet's edges).
    */
   flush?: boolean;
+  /** Content-sized card: capped at the viewport minus 120px. */
+  fit?: boolean;
+  /** Override the sheet surface (e.g. a house-tinted student card). */
+  surfaceClassName?: string;
+  surfaceStyle?: React.CSSProperties;
   className?: string;
   /** The sheet's body. */
   content: React.ReactNode;
@@ -136,11 +144,18 @@ export function BottomSheet({
           />
           <Sheet.Content
             className={cn(
-              "flex h-auto max-h-[92dvh] w-full max-w-full flex-col overflow-x-clip",
+              "flex h-auto w-full max-w-full flex-col overflow-x-clip",
+              fit ? "max-h-[calc(100dvh-120px)]" : "max-h-[92dvh]",
               className
             )}
           >
-            <Sheet.BleedingBackground className="overflow-hidden rounded-t-[2rem] bg-white" />
+            <Sheet.BleedingBackground
+              className={cn(
+                "overflow-hidden rounded-t-[2rem] bg-sheet",
+                surfaceClassName
+              )}
+              style={surfaceStyle}
+            />
             <Sheet.Title className="sr-only">{title}</Sheet.Title>
             {/* flush content renders its own grab handle (an absolute
                 overlay here gets buried when Silk reshuffles layers after
@@ -148,7 +163,7 @@ export function BottomSheet({
             {!flush && (
               <span
                 aria-hidden
-                className="mx-auto mt-3 h-1.5 w-10 shrink-0 rounded-full bg-stone-300"
+                className="mx-auto mt-2.5 h-[5px] w-10 shrink-0 rounded-full bg-ink-3/40"
               />
             )}
             <Scroll.Root asChild className="min-h-0 w-full! max-w-full! flex-1">
@@ -159,7 +174,7 @@ export function BottomSheet({
                 <Scroll.Content
                   className={cn(
                     "w-full! max-w-full! pb-[max(env(safe-area-inset-bottom),1.5rem)]",
-                    flush ? "overflow-hidden rounded-t-[2rem]" : "px-5 pt-4"
+                    flush ? "overflow-hidden rounded-t-[2rem]" : "px-5 pt-3"
                   )}
                 >
                   {content}

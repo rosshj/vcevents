@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Bar,
   BarChart,
   BarXAxis,
   ChartTooltip,
-  Gauge,
   Grid,
   PieCenter,
   PieChart,
@@ -29,7 +28,6 @@ import {
 } from "@/components/bklit";
 import { CHART_ACCENT, GRADES } from "@/lib/config";
 import type { House } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 /**
  * House display order for charts: keeps Cork and Limerick (red/green, the
@@ -40,56 +38,6 @@ import { cn } from "@/lib/utils";
 export function chartHouseOrder(houses: House[]): House[] {
   const order = ["cork", "dublin", "limerick", "waterford"];
   return [...houses].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-}
-
-/** Check-ins per event, chronological. Single series → one accent fill. */
-export function EventAttendanceChart({
-  events,
-}: {
-  events: { label: string; checkins: number }[];
-}) {
-  const data = useMemo(
-    () => events.map((e) => ({ label: e.label, checkins: e.checkins })),
-    [events]
-  );
-  if (data.length === 0) return null;
-  return (
-    <BarChart aspectRatio="2 / 1" barGap={0.35} data={data} xDataKey="label">
-      <Grid horizontal />
-      <Bar dataKey="checkins" fill={CHART_ACCENT} lineCap={4} />
-      <BarXAxis />
-      <ChartTooltip />
-    </BarChart>
-  );
-}
-
-/** Stacked house-share bar: an event's turnout split by house color. */
-export function HouseSplitBar({
-  segments,
-  total,
-  className,
-}: {
-  segments: { color: string; count: number }[];
-  total: number;
-  className?: string;
-}) {
-  if (total === 0) return null;
-  return (
-    <div className={cn("flex overflow-hidden", className)}>
-      {segments
-        .filter((s) => s.count > 0)
-        .map((s, i) => (
-          <span
-            key={i}
-            className="h-full"
-            style={{
-              width: `${(s.count / total) * 100}%`,
-              backgroundColor: s.color,
-            }}
-          />
-        ))}
-    </div>
-  );
 }
 
 /** Arrivals over an event's run, bucketed by time — single accent series. */
@@ -106,30 +54,6 @@ export function ArrivalsChart({
       <BarXAxis />
       <ChartTooltip />
     </BarChart>
-  );
-}
-
-/** Headline gauge: total check-ins against the possible maximum. */
-export function TotalCheckinsGauge({
-  total,
-  possible,
-}: {
-  total: number;
-  possible: number;
-}) {
-  const pctValue = possible > 0 ? Math.round((total / possible) * 100) : 0;
-  return (
-    <div className="mx-auto w-full max-w-xs">
-      <Gauge
-        activeFill={CHART_ACCENT}
-        centerValue={total}
-        defaultLabel="Total check-ins"
-        inactiveFill={CHART_ACCENT}
-        inactiveFillOpacity={0.18}
-        spacing={25}
-        value={pctValue}
-      />
-    </div>
   );
 }
 

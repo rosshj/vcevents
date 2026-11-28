@@ -1,22 +1,29 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ChevronRight, Crown, Pencil, Trash2, Trophy } from "@/components/nucleo";
+import { Pencil, Trash2, Trophy, Users } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { useHouseSheet } from "@/components/house-sheet";
-import { useStudentSheet } from "@/components/student-sheet";
+import { HouseCrest } from "@/components/house-crest";
 import { Screen } from "@/components/guard";
-import { usePageHeader } from "@/components/page-header";
+import { TOP_CONTROL, usePageHeader } from "@/components/page-header";
+import {
+  SectionLabel,
+  Tile,
+  TileChevron,
+  TileMeta,
+  TileText,
+  TileTitle,
+  Tiles,
+} from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { canManageHouses, canViewStudents } from "@/lib/permissions";
 import { repo } from "@/lib/repo";
 import { DATA_CHANGED_EVENT, notifyDataChanged } from "@/lib/data-events";
-import { formatEventDate } from "@/lib/format";
-import { houseTint, houseInk } from "@/lib/config";
+import { formatEventDate, ordinal } from "@/lib/format";
+import { houseVars } from "@/lib/config";
 import type { House, SchoolEvent } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
 import { ConfirmButton } from "@/components/ui/confirm-button";
 
 interface HouseData {
@@ -39,35 +46,30 @@ function HouseDetail() {
   const router = useRouter();
   const { session } = useSession();
   const { openEditHouse } = useHouseSheet();
-  const { openStudent } = useStudentSheet();
   const { toast } = useToast();
   const [data, setData] = useState<HouseData | null>(null);
   const [version, setVersion] = useState(0);
-  const [roster, setRoster] = useState<
-    { id: string; name: string; grade: number }[]
-  >([]);
 
   const canManage = canManageHouses(session.role);
-  // House standings are public; the member roster is staff-only.
+  // House standings are public; the member list link is staff-only.
   const canSeeRoster = canViewStudents(session.role);
   const headerActions = useMemo(
     () =>
       data && canManage ? (
         <button
+          type="button"
           onClick={() => openEditHouse(data.house)}
           aria-label="Edit house"
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-stone-100 text-stone-600 transition-colors hover:bg-stone-200"
+          className={TOP_CONTROL}
         >
-          <Pencil className="h-4 w-4" />
+          <Pencil className="h-[18px] w-[18px]" />
         </button>
       ) : undefined,
     [data, canManage, openEditHouse]
   );
   usePageHeader(data?.house.name ?? "House", "/leaderboard", {
     actions: headerActions,
-    subtitle: data
-      ? `${data.points.toLocaleString()} points · ${data.members} students`
-      : undefined,
+    hideTitle: true,
   });
 
   useEffect(() => {
@@ -130,20 +132,6 @@ function HouseDetail() {
         schoolSize: students.length,
         eventRows,
       });
-      setRoster(
-        [...members]
-          .sort((a, b) =>
-            `${a.lastName} ${a.firstName}`.localeCompare(
-              `${b.lastName} ${b.firstName}`
-            )
-          )
-          .slice(0, 8)
-          .map((s) => ({
-            id: s.id,
-            name: `${s.firstName} ${s.lastName}`,
-            grade: s.grade,
-          }))
-      );
     })();
     return () => {
       cancelled = true;
@@ -153,14 +141,12 @@ function HouseDetail() {
   if (!data) {
     return (
       <Screen>
-        <div className="h-48 animate-pulse rounded-2xl bg-stone-200/60" />
+        <div className="h-48 animate-pulse rounded-[26px] bg-card" />
       </Screen>
     );
   }
 
-  const { house, points, rank, members, schoolSize, eventRows } = data;
-  const wins = eventRows.filter((r) => r.won).length;
-  const deep = houseInk(house.color);
+  const { house, points, rank, members, eventRows } = data;
 
   const remove = async () => {
     try {
@@ -178,141 +164,89 @@ function HouseDetail() {
   };
 
   return (
-    <Screen className="space-y-4">
-      <div
-        className="rounded-3xl p-5"
-        style={{ background: houseTint(house.color, 12) }}
-      >
-        <div className="flex items-center gap-3">
-          <span
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-black text-white"
-            style={{ backgroundColor: deep }}
-          >
-            {rank}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="flex items-center gap-1.5 text-lg font-extrabold" style={{ color: deep }}>
-              {house.name}
-              {rank === 1 && points > 0 && (
-                <Crown className="h-4 w-4 text-amber-500" />
-              )}
-            </p>
-            <p className="text-xs font-semibold" style={{ color: deep }}>
-              {rank === 1 ? "Leading the school" : `Rank ${rank} of the school`}
-            </p>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div>
-            <p className="text-2xl font-black tabular-nums" style={{ color: deep }}>
-              {points.toLocaleString()}
-            </p>
-            <p className="text-xs text-stone-600">points</p>
-          </div>
-          <div>
-            <p className="text-2xl font-black tabular-nums" style={{ color: deep }}>
-              {members}
-            </p>
-            <p className="text-xs text-stone-600">
-              students · {schoolSize > 0 ? Math.round((members / schoolSize) * 100) : 0}%
-            </p>
-          </div>
-          <div>
-            <p className="text-2xl font-black tabular-nums" style={{ color: deep }}>
-              {wins}
-            </p>
-            <p className="text-xs text-stone-600">event wins</p>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Event history
-        </h2>
-        {eventRows.length === 0 ? (
-          <p className="py-6 text-center text-sm text-stone-500">
-            No events with check-ins yet.
+    <Screen className="flex flex-col">
+      <div style={houseVars(house.color)} className="flex flex-col">
+        <div className="-mt-3 flex flex-col items-center text-center">
+          <HouseCrest house={house} size={112} />
+          <p className="mt-2 text-[32px] font-black tracking-[-0.03em] text-ink">
+            {house.name}
           </p>
-        ) : (
-          <div className="overflow-hidden rounded-3xl bg-white shadow-soft">
-            {eventRows.map(({ event, checkins, won, points: pts }) => (
-              <Link
-                key={event.id}
-                href={`/events/${event.id}`}
-                className="flex items-center gap-3 border-b border-stone-100 px-4 py-3 last:border-0 hover:bg-stone-50"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-stone-900">
-                    {event.name}
-                    {won && <span className="ml-1.5">👑</span>}
-                  </p>
-                  <p className="text-xs text-stone-500">
-                    {formatEventDate(event.date)} · {checkins} checked in
-                  </p>
-                </div>
-                {pts > 0 && (
-                  <Badge variant="green">
-                    <Trophy className="mr-1 h-3 w-3" />
-                    {pts.toLocaleString()}
-                  </Badge>
-                )}
-                <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {canSeeRoster && roster.length > 0 && (
-        <div>
-          <div className="mb-2 flex items-baseline justify-between">
-            <h2 className="text-xs font-bold uppercase tracking-wide text-stone-500">
-              Members
-            </h2>
-            <Link
-              href={`/students?house=${house.id}`}
-              className="text-xs font-semibold text-stone-500 hover:text-stone-800"
-            >
-              See all {members} →
-            </Link>
-          </div>
-          <div className="overflow-hidden rounded-3xl bg-white shadow-soft">
-            {roster.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => openStudent(s.id)}
-                className="flex w-full items-center gap-3 border-b border-stone-100 px-4 py-2.5 text-left last:border-0 hover:bg-stone-50"
-              >
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: house.color }}
-                />
-                <p className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-900">
-                  {s.name}
-                </p>
-                <span className="shrink-0 text-xs text-stone-500">
-                  Gr. {s.grade}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {canManage && (
-        <div className="pt-2">
-          <ConfirmButton
-            label="Delete house"
-            confirmLabel="Tap again to delete"
-            icon={<Trash2 className="h-4 w-4" />}
-            onConfirm={remove}
-          />
-          <p className="mt-2 text-center text-xs text-stone-400">
-            Only possible once no students or awarded points reference it.
+          <p className="text-house mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold">
+            {rank === 1 && points > 0 && (
+              <Trophy className="h-4 w-4 [--nucleo-stroke-width:2.2]" />
+            )}
+            {ordinal(rank)} · {points.toLocaleString()} points
           </p>
         </div>
-      )}
+
+        <div className="mt-5 flex flex-col gap-3">
+          <div>
+            <SectionLabel className="mt-1.5">Recent events</SectionLabel>
+            {eventRows.length === 0 ? (
+              <p className="bg-house-card rounded-[20px] px-4 py-6 text-center text-sm text-ink-2">
+                No events with check-ins yet.
+              </p>
+            ) : (
+              <Tiles>
+                {eventRows.map(({ event, checkins, won, points: pts }) => (
+                  <Tile
+                    key={event.id}
+                    href={`/events/${event.id}`}
+                    className="bg-house-card"
+                  >
+                    <TileText
+                      title={event.name}
+                      sub={`${formatEventDate(event.date)} · ${checkins} checked in`}
+                    />
+                    {won ? (
+                      <TileMeta className="text-house inline-flex items-center gap-[5px]">
+                        <Trophy
+                          aria-label="Won"
+                          className="h-3.5 w-3.5 [--nucleo-stroke-width:2.2]"
+                        />
+                        {pts > 0 ? `+${pts.toLocaleString()}` : "Won"}
+                      </TileMeta>
+                    ) : pts > 0 ? (
+                      <TileMeta className="text-ink-soft">
+                        +{pts.toLocaleString()}
+                      </TileMeta>
+                    ) : (
+                      <TileMeta className="text-ink-3">—</TileMeta>
+                    )}
+                  </Tile>
+                ))}
+              </Tiles>
+            )}
+          </div>
+
+          {canSeeRoster ? (
+            <Tile href={`/students?house=${house.id}`} className="bg-house-card py-4">
+              <Users className="h-[18px] w-[18px] shrink-0 text-ink-2" />
+              <TileTitle>{members} members</TileTitle>
+              <TileChevron />
+            </Tile>
+          ) : (
+            <Tile className="bg-house-card py-4">
+              <Users className="h-[18px] w-[18px] shrink-0 text-ink-2" />
+              <TileTitle>{members} members</TileTitle>
+            </Tile>
+          )}
+
+          {canManage && (
+            <div className="pt-3">
+              <ConfirmButton
+                label="Delete house"
+                confirmLabel="Tap again to delete"
+                icon={<Trash2 className="h-4 w-4" />}
+                onConfirm={remove}
+              />
+              <p className="mt-2 text-center text-xs text-ink-3">
+                Only possible once no students or awarded points reference it.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
     </Screen>
   );
 }

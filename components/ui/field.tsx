@@ -18,12 +18,12 @@ export function Field({
     <div>
       <label
         htmlFor={htmlFor}
-        className="mb-1.5 block text-sm font-semibold text-stone-700"
+        className="mb-1.5 block text-[13px] font-semibold text-ink-2"
       >
         {label}
       </label>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-stone-400">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-ink-3">{hint}</p>}
     </div>
   );
 }
@@ -34,7 +34,7 @@ export interface SegmentedOption<T extends string> {
   sub?: string;
 }
 
-/** iOS-style segmented control on the stone-100 track. */
+/** Segmented control on the page-colour track (mock: Grade picker). */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -52,7 +52,7 @@ export function Segmented<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="grid gap-1 rounded-2xl bg-stone-100 p-1"
+      className="grid gap-1 rounded-2xl bg-well p-1"
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
       {options.map((o) => (
@@ -63,20 +63,27 @@ export function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-xl px-2 py-2.5 text-center transition-colors",
-            value === o.value ? "bg-white shadow-press" : "hover:bg-stone-200/60"
+            "flex min-h-[38px] flex-col items-center justify-center rounded-xl px-2 py-1.5 text-center transition-colors",
+            value === o.value ? "bg-prim" : "hover:bg-raised/60"
           )}
         >
           <span
             className={cn(
-              "flex items-center justify-center gap-1.5 text-sm font-semibold",
-              value === o.value ? "text-stone-900" : "text-stone-500"
+              "flex items-center justify-center gap-1.5 text-sm",
+              value === o.value ? "font-bold text-prim-fg" : "font-semibold text-ink-2"
             )}
           >
             {o.label}
           </span>
           {o.sub && (
-            <span className="block text-[11px] text-stone-400">{o.sub}</span>
+            <span
+              className={cn(
+                "block text-[11px]",
+                value === o.value ? "text-prim-fg/70" : "text-ink-3"
+              )}
+            >
+              {o.sub}
+            </span>
           )}
         </button>
       ))}

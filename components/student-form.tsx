@@ -1,24 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { Check, UserPlus } from "@/components/nucleo";
+import Link from "next/link";
+import { FileUp } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
+import { HouseCrest } from "@/components/house-crest";
 import { repo } from "@/lib/repo";
-import { GRADES } from "@/lib/config";
+import { GRADES, houseVars } from "@/lib/config";
+import { canImportCsv } from "@/lib/permissions";
 import type { Student } from "@/lib/types";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Field, Segmented } from "@/components/ui/field";
+import { BIG_BUTTON } from "@/components/ui/kit";
+import { cn } from "@/lib/utils";
 
 export function StudentForm({
   submitLabel = "Add student",
   onSaved,
+  onNavigate,
 }: {
   submitLabel?: string;
   onSaved: (student: Student) => void | Promise<void>;
+  /** Called before following a link out of the sheet (CSV import). */
+  onNavigate?: () => void;
 }) {
-  const { houses } = useSession();
+  const { houses, session } = useSession();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [grade, setGrade] = useState<string>("7");
@@ -60,29 +66,45 @@ export function StudentForm({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-2 gap-3">
+    <div className="flex flex-col gap-[18px]">
+      <div className="grid grid-cols-2 gap-2.5">
         <Field label="First name" htmlFor="student-first">
           {/* No autoFocus: iOS scrolls unpredictably when the keyboard opens
-              during the page-entry transition. */}
+              during the sheet's entry transition. */}
           <Input
             id="student-first"
-            placeholder="Liam"
+            placeholder="Mateo"
+            autoComplete="off"
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
-            className="h-12"
           />
         </Field>
         <Field label="Last name" htmlFor="student-last">
           <Input
             id="student-last"
-            placeholder="Tremblay"
+            placeholder="Ruiz"
+            autoComplete="off"
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
-            className="h-12"
           />
         </Field>
       </div>
+
+      <Field
+        label="Student number"
+        htmlFor="student-number"
+        hint="6 digits — matches the ID card barcode."
+      >
+        <Input
+          id="student-number"
+          placeholder="341902"
+          inputMode="numeric"
+          maxLength={6}
+          value={studentNumber}
+          onChange={(e) => setStudentNumber(e.target.value.replace(/\D/g, ""))}
+          className="tabular-nums"
+        />
+      </Field>
 
       <Field label="Grade">
         <Segmented
@@ -94,53 +116,71 @@ export function StudentForm({
       </Field>
 
       <Field label="House">
-        <Segmented
-          ariaLabel="House"
-          value={effectiveHouseId}
-          onChange={setHouseId}
-          columns={2}
-          options={houses.map((h) => ({
-            value: h.id,
-            label: (
-              <>
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: h.color }}
+        <div
+          role="radiogroup"
+          aria-label="House"
+          className="grid grid-cols-4 gap-1.5"
+        >
+          {houses.map((h) => {
+            const on = h.id === effectiveHouseId;
+            return (
+              <button
+                key={h.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setHouseId(h.id)}
+                style={{
+                  ...houseVars(h.color),
+                  background: on
+                    ? `color-mix(in srgb, ${h.color} 28%, transparent)`
+                    : undefined,
+                }}
+                className={cn(
+                  "flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 pb-2 pt-2.5 text-xs transition-colors",
+                  on ? "text-house font-bold" : "bg-well font-semibold text-ink-2"
+                )}
+              >
+                <HouseCrest
+                  house={h}
+                  size={40}
+                  className={on ? undefined : "opacity-55"}
                 />
-                {h.name}
-              </>
-            ),
-          }))}
-        />
+                <span className="max-w-full truncate">{h.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </Field>
 
-      <Field
-        label="Student number"
-        htmlFor="student-number"
-        hint="6 digits — matches the ID card barcode."
+      {error && <p className="text-sm font-medium text-danger">{error}</p>}
+
+      <button
+        type="button"
+        className={BIG_BUTTON}
+        onClick={submit}
+        disabled={saving}
       >
-        <Input
-          id="student-number"
-          placeholder="412907"
-          inputMode="numeric"
-          maxLength={6}
-          value={studentNumber}
-          onChange={(e) => setStudentNumber(e.target.value.replace(/\D/g, ""))}
-          className="h-12 tabular-nums"
-        />
-      </Field>
-
-      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-
-      <Button size="lg" className="w-full" onClick={submit} disabled={saving}>
-        {saving ? <Check className="h-5 w-5" /> : <UserPlus className="h-5 w-5" />}
         {submitLabel}
-      </Button>
+      </button>
 
-      <p className="text-center text-xs text-stone-400">
-        Manually-added students show as{" "}
-        <Badge variant="amber">pending</Badge> until the next roster sync.
-      </p>
+      <div className="flex flex-col items-center gap-2 text-center text-xs text-ink-3">
+        <p>
+          Students added here show as{" "}
+          <span className="font-semibold text-warn">pending</span> until the
+          next roster sync.
+        </p>
+        {canImportCsv(session.role) && (
+          <Link
+            href="/students/import"
+            onClick={onNavigate}
+            className="inline-flex items-center gap-1.5 rounded-full bg-field px-3.5 py-2 text-[13px] font-bold text-ink-soft hover:bg-raised-2/60"
+          >
+            <FileUp className="h-4 w-4" />
+            Import from CSV
+          </Link>
+        )}
+      </div>
     </div>
   );
 }

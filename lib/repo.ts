@@ -84,6 +84,8 @@ export interface Repo {
 
   getSession(): Promise<SessionState | null>;
   setSession(s: SessionState): Promise<void>;
+  /** Forget who's signed in; the next load starts from the first-run default. */
+  clearSession(): Promise<void>;
 }
 
 function uuid(): string {
@@ -456,6 +458,10 @@ class LocalStorageRepo implements Repo {
 
   async setSession(s: SessionState): Promise<void> {
     localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+  }
+
+  async clearSession(): Promise<void> {
+    localStorage.removeItem(SESSION_KEY);
   }
 }
 

@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import { Sheet } from "@silk-hq/components";
-import { Check, TriangleAlert, Undo2 } from "@/components/nucleo";
+import { Check, TriangleAlert } from "@/components/nucleo";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
  * default drops a 28px-wide strip down the left edge of the screen that
  * would swallow taps on whatever is behind it.
  *
- * Top placement is deliberate: the bottom of every screen is already
- * occupied by the tab bar and the docked scanner bar, and a toast must
- * never cover the scan control.
+ * Top placement is deliberate: the bottom of the screen belongs to the
+ * docked scanner bar and bottom actions, and a toast must never cover the
+ * scan control.
  */
 
 export interface ToastAction {
@@ -104,33 +104,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             nativeEdgeSwipePrevention={false}
             swipeDismissal
           >
-            <Sheet.Content className="mx-auto w-full max-w-md px-4 pt-[max(env(safe-area-inset-top),0.75rem)]">
+            <Sheet.Content className="mx-auto w-full max-w-md px-4 pt-[calc(var(--sat)+10px)]">
               <div
                 className={cn(
-                  "flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-float",
-                  tone === "success" && "bg-emerald-700",
-                  tone === "warning" && "bg-amber-600",
-                  tone === "neutral" && "bg-stone-900"
+                  "flex items-center gap-3 rounded-[20px] py-2.5 pl-4 pr-2.5",
+                  tone === "success" && "bg-[#064e3b] text-[#ecfdf5]",
+                  tone === "warning" && "bg-[#78350f] text-[#fffbeb]",
+                  tone === "neutral" && "bg-[#292524] text-[#f5f5f4]"
                 )}
+                style={{ boxShadow: "0 16px 40px -12px rgba(0,0,0,0.9)" }}
               >
                 {tone !== "neutral" && (
-                  <span aria-hidden className="shrink-0">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "shrink-0",
+                      tone === "success" ? "text-[#a7f3d0]" : "text-[#fcd34d]"
+                    )}
+                  >
                     {tone === "success" ? (
-                      <Check className="h-4 w-4" />
+                      <Check className="h-[18px] w-[18px] [--nucleo-stroke-width:2.6]" />
                     ) : (
-                      <TriangleAlert className="h-4 w-4" />
+                      <TriangleAlert className="h-[18px] w-[18px]" />
                     )}
                   </span>
                 )}
-                <Sheet.Title className="min-w-0 flex-1 truncate text-sm font-semibold">
+                <Sheet.Title className="min-h-8 min-w-0 flex-1 truncate py-1.5 text-[15px] font-bold leading-5">
                   {current?.message}
                 </Sheet.Title>
                 {current?.action && (
                   <button
                     onClick={runAction}
-                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold hover:bg-white/25"
+                    className="h-8 shrink-0 rounded-full bg-[rgba(236,253,245,0.14)] px-3 text-xs font-bold hover:bg-[rgba(236,253,245,0.22)]"
                   >
-                    <Undo2 className="h-3.5 w-3.5" />
                     {current.action.label}
                   </button>
                 )}

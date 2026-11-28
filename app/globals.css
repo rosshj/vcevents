@@ -9,14 +9,47 @@
 @import "@silk-hq/components/layered-styles";
 
 :root {
-  --background: #ffffff;
-  --foreground: #292524;
+  /* Safe-area insets as variables, so screenshot tooling (and the dev
+     lab) can emulate a notch without a device. */
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+
+  /* Surface ladder. One neutral, monotone ramp; house colour is applied
+     per element (see .house-* below) only where a house is the subject. */
+  --page: #ffffff;
+  --card: #f5f5f4;
+  --raised: #e7e5e4;
+  --raised-2: #d6d3d1;
+  --sheet: #ffffff;
+  --field: #f5f5f4;
+  /* Recessed well inside a sheet (segmented tracks, pickers). */
+  --well: #f5f5f4;
+  --ink: #1c1917;
+  --ink-soft: #57534e;
+  --ink-2: #78716c;
+  --ink-3: #a8a29e;
+  --prim: #1c1917;
+  --prim-fg: #fafaf9;
+  --scrim: rgba(12, 10, 9, 0.4);
+  --live: #047857;
+  --live-dot: #10b981;
+  --live-bg: rgba(16, 185, 129, 0.12);
+  --warn: #b45309;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+  --date-month: #dc2626;
+  --track: rgba(28, 25, 23, 0.08);
+  --float-shadow: 0 30px 70px -20px rgba(28, 25, 23, 0.35);
+
+  --background: var(--page);
+  --foreground: var(--ink);
 
   /* Theme tokens for the vendored Bklit charts (components/bklit), mapped
      to the app's stone palette. --chart-1..4 follow the validated house
      display order (Cork, Dublin, Limerick, Waterford). */
   --border: #e7e5e4;
-  --chart-background: #ffffff;
+  --chart-background: var(--card);
   --chart-foreground: #292524;
   --chart-foreground-muted: #a8a29e;
   --chart-label: #78716c;
@@ -24,7 +57,7 @@
   --chart-line-primary: #44403c;
   --chart-line-secondary: #a8a29e;
   --chart-tooltip-background: #ffffff;
-  --chart-segment-background: #f5f5f4;
+  --chart-segment-background: #e7e5e4;
   --chart-segment-line: #d6d3d1;
   --chart-indicator-color: #44403c;
   --chart-indicator-secondary-color: #a8a29e;
@@ -38,17 +71,141 @@
   --chart-3: #009a44;
   --chart-4: #87ceeb;
   --chart-5: #78716c;
-  --legend: #ffffff;
+  --legend: var(--card);
   --legend-foreground: #292524;
-  --legend-muted: #f5f5f4;
+  --legend-muted: #e7e5e4;
   --legend-muted-foreground: #78716c;
   --legend-track: #e7e5e4;
   --color-zinc-500: #78716c;
+  color-scheme: light;
+}
+
+/* Dark tokens: the design's native mode. Applied when the system asks for
+   dark (unless the person picked Light on the Account page), or when they
+   picked Dark. The two blocks must stay identical. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0c0a09;
+    --card: #1c1917;
+    --raised: #292524;
+    --raised-2: #35312e;
+    --sheet: #1c1917;
+    --field: #292524;
+    --well: #0c0a09;
+    --ink: #f5f5f4;
+    --ink-soft: #d6d3d1;
+    --ink-2: #a8a29e;
+    --ink-3: #78716c;
+    --prim: #e7e5e4;
+    --prim-fg: #0c0a09;
+    --scrim: rgba(0, 0, 0, 0.6);
+    --live: #6ee7b7;
+    --live-dot: #34d399;
+    --live-bg: rgba(52, 211, 153, 0.12);
+    --warn: #fcd34d;
+    --warn-bg: rgba(245, 158, 11, 0.16);
+    --danger: #fca5a5;
+    --danger-bg: rgba(239, 68, 68, 0.12);
+    --date-month: #f87171;
+    --track: rgba(255, 255, 255, 0.08);
+    --float-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.95);
+    --border: #292524;
+    --chart-foreground: #f5f5f4;
+    --chart-foreground-muted: #78716c;
+    --chart-label: #a8a29e;
+    --chart-grid: #292524;
+    --chart-line-primary: #d6d3d1;
+    --chart-line-secondary: #78716c;
+    --chart-tooltip-background: #292524;
+    --chart-segment-background: #292524;
+    --chart-segment-line: #44403c;
+    --chart-indicator-color: #d6d3d1;
+    --chart-indicator-secondary-color: #78716c;
+    --chart-marker-background: #1c1917;
+    --chart-marker-border: #35312e;
+    --chart-marker-foreground: #f5f5f4;
+    --chart-marker-badge-background: #e7e5e4;
+    --chart-marker-badge-foreground: #0c0a09;
+    --legend-foreground: #f5f5f4;
+    --legend-muted: #292524;
+    --legend-muted-foreground: #a8a29e;
+    --legend-track: #292524;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0c0a09;
+  --card: #1c1917;
+  --raised: #292524;
+  --raised-2: #35312e;
+  --sheet: #1c1917;
+  --field: #292524;
+  --well: #0c0a09;
+  --ink: #f5f5f4;
+  --ink-soft: #d6d3d1;
+  --ink-2: #a8a29e;
+  --ink-3: #78716c;
+  --prim: #e7e5e4;
+  --prim-fg: #0c0a09;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --live: #6ee7b7;
+  --live-dot: #34d399;
+  --live-bg: rgba(52, 211, 153, 0.12);
+  --warn: #fcd34d;
+  --warn-bg: rgba(245, 158, 11, 0.16);
+  --danger: #fca5a5;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --date-month: #f87171;
+  --track: rgba(255, 255, 255, 0.08);
+  --float-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.95);
+  --border: #292524;
+  --chart-foreground: #f5f5f4;
+  --chart-foreground-muted: #78716c;
+  --chart-label: #a8a29e;
+  --chart-grid: #292524;
+  --chart-line-primary: #d6d3d1;
+  --chart-line-secondary: #78716c;
+  --chart-tooltip-background: #292524;
+  --chart-segment-background: #292524;
+  --chart-segment-line: #44403c;
+  --chart-indicator-color: #d6d3d1;
+  --chart-indicator-secondary-color: #78716c;
+  --chart-marker-background: #1c1917;
+  --chart-marker-border: #35312e;
+  --chart-marker-foreground: #f5f5f4;
+  --chart-marker-badge-background: #e7e5e4;
+  --chart-marker-badge-foreground: #0c0a09;
+  --legend-foreground: #f5f5f4;
+  --legend-muted: #292524;
+  --legend-muted-foreground: #a8a29e;
+  --legend-track: #292524;
+  color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-raised-2: var(--raised-2);
+  --color-sheet: var(--sheet);
+  --color-field: var(--field);
+  --color-well: var(--well);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-prim: var(--prim);
+  --color-prim-fg: var(--prim-fg);
+  --color-live: var(--live);
+  --color-live-dot: var(--live-dot);
+  --color-live-bg: var(--live-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-track: var(--track);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -72,22 +229,28 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  /* The design is set in Geist at its natural line height (≈1.27). */
+  line-height: normal;
 }
 
 /* Keyboard focus in the app's own language rather than the browser's
    default outline. :focus-visible only, so touch and mouse taps stay
-   clean while tab navigation (and desktop use generally) is legible. */
-:focus-visible {
-  outline: 2px solid var(--foreground);
-  outline-offset: 2px;
-  border-radius: 0.75rem;
-}
+   clean while tab navigation (and desktop use generally) is legible.
+   In the base layer so a utility (rounded-full, outline-none on a field
+   inside a styled wrapper) can still override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+    border-radius: 0.75rem;
+  }
 
-/* On dark surfaces — the check-in sheet, the scanner bar, the pass —
-   the ring has to be light to be seen at all. */
-.dark-surface :focus-visible,
-[data-dark-surface] :focus-visible {
-  outline-color: #ffffff;
+  /* On dark surfaces — the check-in sheet, the scanner bar, the pass —
+     the ring has to be light to be seen at all. */
+  .dark-surface :focus-visible,
+  [data-dark-surface] :focus-visible {
+    outline-color: #ffffff;
+  }
 }
 
 @keyframes pass-refresh {
@@ -103,4 +266,66 @@ body {
 
 .animate-pass-refresh {
   animation: pass-refresh 350ms ease-out;
+}
+
+/* ---- House-tinted elements -------------------------------------------
+   An element that is "about" one house sets the house's colours as
+   variables (houseVars() in lib/config.ts) and uses these classes. Light
+   mode reads the darkened ink; dark mode reads the pale tint. */
+.text-house {
+  color: var(--house-ink);
+}
+.bg-house-card {
+  background-color: color-mix(in srgb, var(--card) 87%, var(--house-src));
+}
+.bg-house-raised {
+  background-color: color-mix(in srgb, var(--raised) 84%, var(--house-src));
+}
+.bg-house-raised-2 {
+  background-color: color-mix(in srgb, var(--raised-2) 80%, var(--house-src));
+}
+.bg-house-prim {
+  background-color: var(--house-ink);
+  color: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .text-house {
+    color: var(--house-tint);
+  }
+  :root:not([data-theme="light"]) .bg-house-prim {
+    background-color: var(--house-pale);
+    color: #0c0a09;
+  }
+}
+:root[data-theme="dark"] .text-house {
+  color: var(--house-tint);
+}
+:root[data-theme="dark"] .bg-house-prim {
+  background-color: var(--house-pale);
+  color: #0c0a09;
+}
+/* On a dark, house-coloured surface (pass page, menu account block,
+   scanner verdicts) the tint reads in either mode. */
+.on-dark .text-house,
+.text-house-tint {
+  color: var(--house-tint);
+}
+
+@keyframes caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Horizontal chip rows scroll without a visible scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

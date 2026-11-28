@@ -22,45 +22,55 @@ import {
 import {
   CameraOff,
   Check,
-  ChevronDown,
-  ChevronUp,
+  CheckDouble,
+  QrCode,
   RefreshCw,
   Search,
   TriangleAlert,
   Undo2,
+  X,
 } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
-import { GradeFilter, SlidingSegmented } from "@/components/grade-filter";
+import { SlidingSegmented } from "@/components/sliding-segmented";
+import { StudentIdentity } from "@/components/identity";
+import {
+  CheckInPill,
+  HereMark,
+  StudentGroup,
+  StudentRow,
+  studentMeta,
+} from "@/components/student-row";
 import { useThemeColor } from "@/components/use-theme-color";
 import { canOperate } from "@/lib/permissions";
 import { relativeTime } from "@/lib/format";
 import { repo } from "@/lib/repo";
 import { decodePassPayload } from "@/lib/qr";
-import type { SchoolEvent, Student } from "@/lib/types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
+import type { House, SchoolEvent, Student } from "@/lib/types";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
-import { houseInk } from "@/lib/config";
+import { houseShades } from "@/lib/config";
 
 /**
  * The check-in sheet. Expanded, it handles every way of checking someone
  * in — the camera is one mode (Scan), name/number lookup the other
- * (Search). Swiped down (or minimized), the same dark surface tucks into
- * a mini-bar docked above the tab bar — swipe the bar up to bring it
- * back. On an event detail page before operating starts, the bar shows
- * idle ("Ready to scan") and tapping it starts the session.
+ * (Search). Minimized (tap or swipe the grabber down), the same black
+ * surface tucks into a bar docked 28px from the bottom: live dot, event,
+ * count, and a round QR button that brings the scanner back. On an event
+ * detail page before operating starts, the bar shows idle ("Ready to
+ * scan") and its button starts the session.
  *
- * The dark surface is ONE persistent element whose box is driven by a
+ * The black surface is ONE persistent element whose box is driven by a
  * continuous `progress` motion value (0 = bar, 1 = sheet): pans scrub it
  * with the finger, releases and taps spring it. At rest it renders
  * CSS-anchored so sneaky iOS viewport resizes can't drift it.
  */
 
 /** Geometry of the docked bar — the surface and its content layer share it. */
-const BAR_GEOM =
-  "left-4 right-4 bottom-[calc(max(env(safe-area-inset-bottom),1rem)+4.6rem)] mx-auto h-14 max-w-md";
+const BAR_GEOM = "left-4 right-4 bottom-7 mx-auto h-[68px] max-w-md";
+
+/** Height the docked bar claims above the screen bottom, plus a 12px gap. */
+const DOCK_LIFT = "80px";
 
 /**
  * The expanded sheet is a phone-width column: full-bleed on phones, a
@@ -70,6 +80,13 @@ const SHEET_MAX_W = 480;
 const SHEET_GEOM = "inset-y-0 left-0 right-0 mx-auto w-full max-w-[480px]";
 
 const RESULT_CAP = 60;
+
+/** Camera panel backdrop before the video paints (and behind verdicts). */
+const CAMERA_BG =
+  "radial-gradient(70% 45% at 28% 18%, rgba(96,84,72,0.5), rgba(96,84,72,0) 70%), radial-gradient(55% 55% at 78% 78%, rgba(48,42,38,0.8), rgba(48,42,38,0) 70%), linear-gradient(180deg, #1a1715 0%, #0f0d0c 100%)";
+
+/** Neutral verdict panel; confirmed/already-in panels mix in the house. */
+const PANEL = "#171412";
 
 type ScanMode = "scan" | "search";
 
@@ -120,7 +137,7 @@ export function ScannerProvider({ children }: { children: React.ReactNode }) {
 
 type Overlay =
   | { kind: "success"; student: Student }
-  | { kind: "duplicate"; student: Student }
+  | { kind: "duplicate"; student: Student; at: string }
   | { kind: "unknown"; code: string };
 
 interface LastCheckin {
@@ -156,27 +173,15 @@ function beep(kind: Overlay["kind"]) {
   }
 }
 
-function formatElapsed(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return h > 0
-    ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
-    : `${m}:${String(sec).padStart(2, "0")}`;
-}
-
 export function ScannerSheet({ showBar }: { showBar: boolean }) {
   const { expanded, mode, setMode, expand, collapse, prospectEventId } =
     useScanner();
   const { ready, session, setActiveEventId } = useSession();
   const { toast } = useToast();
   // The shown event: the one being operated, else a detail page's
-  // prospect. `operating` and `startedAt` travel with it so the elapsed
-  // clock starts when scanning does, not when the page was opened.
+  // prospect.
   const [activeOp, setActiveOp] = useState<{
     event: SchoolEvent;
-    startedAt: number;
     operating: boolean;
   } | null>(null);
   // Keyed to their event so counts never carry over to the next one.
@@ -184,7 +189,6 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
     eventId: string;
     count: number;
   } | null>(null);
-  const [schoolSize, setSchoolSize] = useState<number | null>(null);
   const [lastCheckin, setLastCheckin] = useState<LastCheckin | null>(null);
 
   const targetId = session.activeEventId ?? prospectEventId;
@@ -200,15 +204,7 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
         : repo.getEvent(targetId);
     void lookup.then((e) => {
       if (cancelled) return;
-      const at = Date.now();
-      setActiveOp((prev) => {
-        if (!e) return null;
-        // Same event, same operating state (e.g. re-resolved after an
-        // edit): keep the clock. Starting or switching resets it.
-        if (prev && prev.event.id === e.id && prev.operating === operating)
-          return { event: e, startedAt: prev.startedAt, operating };
-        return { event: e, startedAt: at, operating };
-      });
+      setActiveOp(e ? { event: e, operating } : null);
     });
     return () => {
       cancelled = true;
@@ -218,8 +214,8 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
   const event = activeOp?.event ?? null;
   const operating = activeOp?.operating ?? false;
 
-  // One live count shared by the sheet and the mini-bar. Check-ins made
-  // elsewhere (student sheet, search panel) announce themselves via
+  // One live count shared by the sheet and the bar. Check-ins made
+  // elsewhere (student card, search panel) announce themselves via
   // DATA_CHANGED_EVENT; camera scans bump it directly.
   useEffect(() => {
     if (!event) return;
@@ -227,7 +223,6 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
       void repo
         .countCheckins(event.id)
         .then((count) => setTallyState({ eventId: event.id, count }));
-      void repo.listStudents().then((all) => setSchoolSize(all.length));
     };
     refresh();
     window.addEventListener(DATA_CHANGED_EVENT, refresh);
@@ -272,43 +267,50 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
     collapse();
   };
 
-  // Tapping/swiping an idle bar starts the operating session.
+  // Opening an idle bar starts the operating session.
   const openSheet = () => {
     if (!operating && event) setActiveEventId(event.id);
     expand();
   };
 
   const visible = Boolean(event) && (expanded || showBar);
+  const docked = visible && !expanded;
+
+  // Lists and bottom-anchored furniture (the A–Z rail) clear the bar.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (docked) root.style.setProperty("--dock-lift", DOCK_LIFT);
+    else root.style.removeProperty("--dock-lift");
+    return () => {
+      root.style.removeProperty("--dock-lift");
+    };
+  }, [docked]);
 
   return (
-    <>
-      <AnimatePresence>
-        {visible && event && (
-          <ScannerSurface
-            key="scanner"
-            event={event}
-            expanded={expanded}
-            operating={operating}
-            mode={mode}
-            onModeChange={setMode}
-            tally={tally}
-            schoolSize={schoolSize}
-            startedAt={activeOp?.startedAt ?? null}
-            lastCheckin={last}
-            onCheckin={onCheckin}
-            onUndoLast={undoLast}
-            onExpand={openSheet}
-            onCollapse={collapse}
-            onStop={stop}
-          />
-        )}
-      </AnimatePresence>
-    </>
+    <AnimatePresence>
+      {visible && event && (
+        <ScannerSurface
+          key="scanner"
+          event={event}
+          expanded={expanded}
+          operating={operating}
+          mode={mode}
+          onModeChange={setMode}
+          tally={tally}
+          lastCheckin={last}
+          onCheckin={onCheckin}
+          onUndoLast={undoLast}
+          onExpand={openSheet}
+          onCollapse={collapse}
+          onStop={stop}
+        />
+      )}
+    </AnimatePresence>
   );
 }
 
 function ScannerThemeColor() {
-  useThemeColor("#0c0a09"); // matches bg-stone-950
+  useThemeColor("#000000"); // the scanner surface
   return null;
 }
 
@@ -323,6 +325,25 @@ interface SurfaceMetrics {
   vh: number;
 }
 
+function LiveDot({ on = true, size = 10 }: { on?: boolean; size?: number }) {
+  return (
+    <span
+      className="relative inline-flex shrink-0"
+      style={{ width: size, height: size }}
+    >
+      {on && (
+        <span className="absolute inset-0 animate-ping rounded-full bg-[#34d399] opacity-60" />
+      )}
+      <span
+        className={cn(
+          "relative inline-flex h-full w-full rounded-full",
+          on ? "bg-[#34d399]" : "bg-[#78716c]"
+        )}
+      />
+    </span>
+  );
+}
+
 /**
  * The persistent scanner UI: gesture wrapper + morphing surface + content
  * layers, mounted whenever there's something to show (sheet or bar).
@@ -334,8 +355,6 @@ function ScannerSurface({
   mode,
   onModeChange,
   tally,
-  schoolSize,
-  startedAt,
   lastCheckin,
   onCheckin,
   onUndoLast,
@@ -349,8 +368,6 @@ function ScannerSurface({
   mode: ScanMode;
   onModeChange: (mode: ScanMode) => void;
   tally: number | null;
-  schoolSize: number | null;
-  startedAt: number | null;
   lastCheckin: LastCheckin | null;
   onCheckin: (student: Student, checkinId: string) => void;
   onUndoLast: () => void;
@@ -436,9 +453,9 @@ function ScannerSurface({
   // it hanging misaligned; the measured box takes over only in motion.
   const [resting, setResting] = useState(true);
   const restingRef = useRef(true);
-  // The dark canvas / status-bar tint applies only while the sheet
+  // The black canvas / status-bar tint applies only while the sheet
   // actually covers the screen — keyed to progress, not `expanded`, so
-  // the page behind a still-growing surface keeps its light background,
+  // the page behind a still-growing surface keeps its own background,
   // and flips back the instant a collapse starts.
   const [covered, setCovered] = useState(expanded);
   const coveredRef = useRef(expanded);
@@ -456,7 +473,7 @@ function ScannerSurface({
   });
   // Live context value (props freeze while this component animates out of
   // AnimatePresence): if the sheet is closing for any reason, restore the
-  // light canvas right away instead of after the exit animation.
+  // page canvas right away instead of after the exit animation.
   const { expanded: liveExpanded } = useScanner();
 
   const m = metricsRef;
@@ -481,8 +498,7 @@ function ScannerSurface({
   });
   // Corners grow with the surface (native sheets keep device-radius
   // corners at full screen) rather than flattening out mid-morph.
-  const radius = useTransform(progress, [0, 1], [20, 48]);
-  const bg = useTransform(progress, [0, 1], ["#1c1917", "#0c0a09"]);
+  const radius = useTransform(progress, [0, 1], [24, 48]);
   // Content follows the surface's top edge; opacity hands over midway.
   const sheetY = useTransform(progress, (p) => (1 - p) * (m.current?.barTop ?? 0));
   const barY = useTransform(progress, (p) => -p * (m.current?.barTop ?? 0));
@@ -493,7 +509,7 @@ function ScannerSurface({
     <motion.div
       ref={wrapperRef}
       // Entering as the sheet: present from the bottom. Entering as the
-      // bar (e.g. navigating to a root tab while operating): fade up.
+      // bar (e.g. navigating to a section while operating): fade up.
       initial={expanded ? { y: "110%" } : { y: 16, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       exit={
@@ -544,7 +560,7 @@ function ScannerSurface({
         }
       }}
       data-dark-surface
-      className="pointer-events-none fixed inset-0 z-50 text-white"
+      className="pointer-events-none fixed inset-0 z-50 text-[#f5f5f4]"
     >
       {covered && liveExpanded && <ScannerThemeColor />}
 
@@ -557,7 +573,7 @@ function ScannerSurface({
 
       {measured && (
         <>
-          {/* The morphing dark surface — CSS-anchored at rest (immune to
+          {/* The morphing black surface — CSS-anchored at rest (immune to
               sneaky viewport resizes), measurement-driven while moving.
               The boxes coincide at the swap because metrics are re-read
               as each interaction starts. */}
@@ -565,16 +581,24 @@ function ScannerSurface({
             <div
               onClick={expanded ? undefined : onExpand}
               className={cn(
-                "pointer-events-auto absolute touch-none shadow-float",
+                "pointer-events-auto absolute touch-none bg-black",
                 expanded
-                  ? cn(SHEET_GEOM, "rounded-[48px] bg-stone-950")
-                  : cn(BAR_GEOM, "rounded-[20px] bg-stone-900")
+                  ? cn(SHEET_GEOM, "rounded-[48px]")
+                  : cn(BAR_GEOM, "rounded-[24px]")
               )}
+              style={{ boxShadow: "0 18px 44px -14px rgba(0,0,0,0.95)" }}
             />
           ) : (
             <motion.div
-              style={{ top, left, width, height, borderRadius: radius, backgroundColor: bg }}
-              className="pointer-events-auto absolute touch-none shadow-float"
+              style={{
+                top,
+                left,
+                width,
+                height,
+                borderRadius: radius,
+                boxShadow: "0 18px 44px -14px rgba(0,0,0,0.95)",
+              }}
+              className="pointer-events-auto absolute touch-none bg-black"
             />
           )}
 
@@ -601,12 +625,11 @@ function ScannerSurface({
                     mode={mode}
                     onModeChange={onModeChange}
                     tally={tally}
-                    schoolSize={schoolSize}
-                    startedAt={startedAt}
                     lastCheckin={lastCheckin}
                     onCheckin={onCheckin}
                     onUndoLast={onUndoLast}
                     onCollapse={onCollapse}
+                    onStop={onStop}
                   />
                 </motion.div>
               </motion.div>
@@ -624,42 +647,38 @@ function ScannerSurface({
               >
                 <motion.div
                   style={{ opacity: barContentOpacity }}
-                  className="flex h-full items-center gap-2 pl-4 pr-2"
+                  onClick={onExpand}
+                  className="flex h-full cursor-pointer items-center gap-3 pl-[18px] pr-2.5"
                 >
-                  <button
-                    onClick={onExpand}
-                    aria-label={operating ? "Expand scanner" : "Start scanning"}
-                    className="flex h-full min-w-0 flex-1 items-center gap-3 text-left"
-                  >
-                    {operating ? (
-                      <span className="relative flex h-2.5 w-2.5 shrink-0">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                      </span>
-                    ) : (
-                      <span className="inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-stone-500" />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold leading-tight">
-                        {event.name}
-                      </span>
-                      <span className="block text-[11px] leading-tight text-white/60">
-                        {operating
-                          ? `Scanning · ${tally ?? "–"} checked in`
-                          : "Ready to scan · tap to start"}
-                      </span>
+                  <LiveDot on={operating} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="truncate text-[15px] font-bold">
+                      {event.name}
                     </span>
-                    <ChevronUp className="h-4 w-4 shrink-0 text-white/50" />
+                    <span className="text-xs text-[#a8a29e]">
+                      {operating ? (
+                        <>
+                          <span className="font-extrabold tabular-nums text-[#f5f5f4]">
+                            {tally ?? "–"}
+                          </span>{" "}
+                          checked in
+                        </>
+                      ) : (
+                        "Ready to scan"
+                      )}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onExpand();
+                    }}
+                    aria-label={operating ? "Open scanner" : "Start scanning"}
+                    className="flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-full bg-[#10b981] text-[#022c22] transition-transform active:scale-95"
+                  >
+                    <QrCode className="h-6 w-6 [--nucleo-stroke-width:2.2]" />
                   </button>
-                  {operating && (
-                    <button
-                      onClick={onStop}
-                      aria-label="Stop operating this event"
-                      className="shrink-0 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold hover:bg-white/20"
-                    >
-                      Stop
-                    </button>
-                  )}
                 </motion.div>
               </motion.div>
             )}
@@ -670,29 +689,27 @@ function ScannerSurface({
   );
 }
 
-/** The expanded sheet: mode switch + camera or search + shared session UI. */
+/** The expanded sheet: mode switch + camera or search + the count. */
 function SheetContent({
   event,
   mode,
   onModeChange,
   tally,
-  schoolSize,
-  startedAt,
   lastCheckin,
   onCheckin,
   onUndoLast,
   onCollapse,
+  onStop,
 }: {
   event: SchoolEvent;
   mode: ScanMode;
   onModeChange: (mode: ScanMode) => void;
   tally: number | null;
-  schoolSize: number | null;
-  startedAt: number | null;
   lastCheckin: LastCheckin | null;
   onCheckin: (student: Student, checkinId: string) => void;
-  onUndoLast?: () => void;
+  onUndoLast: () => void;
   onCollapse: () => void;
+  onStop: () => void;
 }) {
   const { session, houseById } = useSession();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -701,8 +718,7 @@ function SheetContent({
   );
   const [cameraAttempt, setCameraAttempt] = useState(0);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
-  // Ticks once a second for the elapsed stat and "just now" labels.
-  const [now, setNow] = useState(() => Date.now());
+  const [confirmingStop, setConfirmingStop] = useState(false);
 
   const overlayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScan = useRef<{ text: string; at: number }>({ text: "", at: 0 });
@@ -712,11 +728,6 @@ function SheetContent({
     eventRef.current = event;
     operatorRef.current = session.staffId;
   }, [event, session.staffId]);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   // The page behind the sheet must not scroll while it's up.
   useEffect(() => {
@@ -752,7 +763,7 @@ function SheetContent({
     if (overlayTimer.current) clearTimeout(overlayTimer.current);
     setOverlay(o);
     beep(o.kind);
-    const ms = o.kind === "success" ? 1500 : o.kind === "duplicate" ? 2000 : 3500;
+    const ms = o.kind === "success" ? 2000 : o.kind === "duplicate" ? 2500 : 3500;
     overlayTimer.current = setTimeout(() => setOverlay(null), ms);
   }, []);
 
@@ -799,7 +810,11 @@ function SheetContent({
         onCheckin(student, result.checkin.id);
         showOverlay({ kind: "success", student });
       } else {
-        showOverlay({ kind: "duplicate", student });
+        showOverlay({
+          kind: "duplicate",
+          student,
+          at: result.checkin.createdAt,
+        });
       }
     },
     [showOverlay, onCheckin]
@@ -910,43 +925,49 @@ function SheetContent({
     onModeChange(m);
   };
   const goSearch = () => changeMode("search");
+  const dismissOverlay = () => {
+    if (overlayTimer.current) clearTimeout(overlayTimer.current);
+    setOverlay(null);
+  };
 
-  const lastHouse = lastCheckin
-    ? houseById(lastCheckin.student.houseId)
-    : undefined;
-  const pct =
-    schoolSize && tally != null
-      ? Math.round((tally / schoolSize) * 100)
-      : null;
-  // While typing in Search, the glanceable chrome (last check-in, stats)
-  // yields its space to the results list — otherwise the keyboard plus
-  // that chrome squeeze the list to nothing.
+  // While typing in Search, the footer yields its space to the results.
   const chromeYields = keyboardInset > 0 && mode === "search";
+  const showLastPill = mode === "scan" && lastCheckin && !overlay;
 
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col transition-[padding] duration-200"
+      className="relative flex min-h-0 flex-1 flex-col transition-[padding] duration-200"
       style={{ paddingBottom: keyboardInset + (chromeYields ? 12 : 0) }}
     >
-      {/* Grab handle — the sheet swipes down into the mini-bar. */}
-      <div className="flex shrink-0 justify-center pt-[max(env(safe-area-inset-top),0.75rem)]">
-        <span aria-hidden className="h-1.5 w-10 rounded-full bg-white/25" />
-      </div>
-
-      {/* Header — centered title, one quiet minimize affordance. */}
-      <div className="relative shrink-0 px-14 pb-3 pt-3 text-center">
+      {/* The grabber IS the minimize control: tap it, or swipe the sheet
+          down, to tuck the scanner back into its bar. */}
+      <div className="flex shrink-0 justify-center pt-[calc(var(--sat)+4px)]">
         <button
+          type="button"
           onClick={onCollapse}
-          className="absolute left-3 top-2 rounded-full bg-white/10 p-2 hover:bg-white/20"
           aria-label="Minimize scanner"
+          className="flex h-[26px] w-40 items-center justify-center rounded-full"
         >
-          <ChevronDown className="h-5 w-5" />
+          <span
+            aria-hidden
+            className="block h-1.5 w-10 rounded-full bg-white/[0.22]"
+          />
         </button>
-        <p className="truncate text-xl font-bold">{event.name}</p>
-        <p className="mt-0.5 text-sm text-white/60">Checking in</p>
       </div>
 
-      {/* Every check-in method lives here: camera or lookup. */}
+      <div className="flex shrink-0 items-center gap-2.5 pb-3 pl-5 pr-4">
+        <p className="min-w-0 flex-1 truncate text-lg font-bold">{event.name}</p>
+        <button
+          type="button"
+          onClick={() => setConfirmingStop(true)}
+          aria-label="Stop scanning for this event"
+          aria-haspopup="dialog"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/[0.08] transition-colors hover:bg-white/15"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
+
       <SlidingSegmented<ScanMode>
         label="Check-in method"
         options={[
@@ -960,8 +981,10 @@ function SheetContent({
       />
 
       {mode === "scan" ? (
-        /* Camera viewport — a rounded panel, not full bleed. */
-        <div className="relative mx-4 min-h-0 flex-1 overflow-hidden rounded-3xl bg-stone-900">
+        <div
+          className="relative mx-4 min-h-0 flex-1 overflow-hidden rounded-3xl"
+          style={{ background: CAMERA_BG }}
+        >
           <video
             ref={videoRef}
             className="absolute inset-0 h-full w-full object-cover"
@@ -970,17 +993,17 @@ function SheetContent({
           />
           {cameraState === "on" && !overlay && (
             <div className="pointer-events-none absolute inset-0">
-              <span className="absolute left-5 top-5 h-14 w-14 rounded-tl-3xl border-l-4 border-t-4 border-white/80" />
-              <span className="absolute right-5 top-5 h-14 w-14 rounded-tr-3xl border-r-4 border-t-4 border-white/80" />
-              <span className="absolute bottom-5 left-5 h-14 w-14 rounded-bl-3xl border-b-4 border-l-4 border-white/80" />
-              <span className="absolute bottom-5 right-5 h-14 w-14 rounded-br-3xl border-b-4 border-r-4 border-white/80" />
-              <p className="absolute inset-x-0 bottom-7 text-center text-sm font-medium text-white/80">
-                Point at a pass or ID card
+              <span className="absolute left-5 top-5 h-14 w-14 rounded-tl-3xl border-l-4 border-t-4 border-white/[0.38]" />
+              <span className="absolute right-5 top-5 h-14 w-14 rounded-tr-3xl border-r-4 border-t-4 border-white/[0.38]" />
+              <span className="absolute bottom-5 left-5 h-14 w-14 rounded-bl-3xl border-b-4 border-l-4 border-white/[0.38]" />
+              <span className="absolute bottom-5 right-5 h-14 w-14 rounded-br-3xl border-b-4 border-r-4 border-white/[0.38]" />
+              <p className="absolute inset-x-0 bottom-7 text-center text-sm font-medium text-white/55">
+                Point at a pass
               </p>
             </div>
           )}
           {cameraState === "starting" && (
-            <div className="absolute inset-0 flex items-center justify-center text-sm text-white/70">
+            <div className="absolute inset-0 flex items-center justify-center text-sm text-white/55">
               Starting camera…
             </div>
           )}
@@ -992,44 +1015,53 @@ function SheetContent({
                 Allow camera access, or switch to Search to check students in
                 by name or number.
               </p>
-              <div className="flex gap-2">
-                <Button
-                  variant="secondary"
+              <div className="mt-1 flex gap-2">
+                <button
+                  type="button"
                   onClick={() => setCameraAttempt((a) => a + 1)}
+                  className="flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-[13px] font-bold hover:bg-white/15"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Try camera again
-                </Button>
-                <Button variant="secondary" onClick={goSearch}>
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  onClick={goSearch}
+                  className="flex h-9 items-center gap-1.5 rounded-full bg-[#e7e5e4] px-3.5 text-[13px] font-bold text-[#0c0a09]"
+                >
                   <Search className="h-4 w-4" />
                   Search instead
-                </Button>
+                </button>
               </div>
             </div>
           )}
 
-          {/* Result overlays — clipped to the rounded panel. */}
+          {/* Verdicts replace the camera view, clipped to the panel. */}
           <AnimatePresence>
             {overlay && (
-              <ScanOverlay
+              <ScanVerdict
                 key={
                   overlay.kind === "unknown"
                     ? `unknown-${overlay.code}`
                     : `${overlay.kind}-${overlay.student.id}`
                 }
                 overlay={overlay}
-                houseColor={
+                house={
                   overlay.kind !== "unknown"
-                    ? houseById(overlay.student.houseId)?.color
-                    : undefined
-                }
-                houseName={
-                  overlay.kind !== "unknown"
-                    ? houseById(overlay.student.houseId)?.name
+                    ? houseById(overlay.student.houseId)
                     : undefined
                 }
                 onSearch={goSearch}
-                onDismiss={() => setOverlay(null)}
+                onUndo={
+                  overlay.kind === "success" &&
+                  lastCheckin?.student.id === overlay.student.id
+                    ? () => {
+                        dismissOverlay();
+                        onUndoLast();
+                      }
+                    : undefined
+                }
+                onDismiss={dismissOverlay}
               />
             )}
           </AnimatePresence>
@@ -1038,69 +1070,124 @@ function SheetContent({
         <SearchPanel event={event} onCheckin={onCheckin} />
       )}
 
-      {/* Last check-in — constant height so the panel never jumps. */}
-      <div className={cn("mx-4 mt-3 shrink-0", chromeYields && "hidden")}>
-        {lastCheckin ? (
-          <div className="flex items-center justify-between gap-3 rounded-full border border-emerald-400/40 bg-emerald-400/10 px-5 py-3">
-            <span className="flex min-w-0 items-center gap-2 font-bold text-emerald-300">
-              <Check className="h-4 w-4 shrink-0" />
-              <span className="truncate">
-                {lastCheckin.student.firstName} {lastCheckin.student.lastName}
-                {lastHouse && <> · {lastHouse.name}</>}
-              </span>
-            </span>
-            <span className="flex shrink-0 items-center gap-2">
-              <span className="text-sm font-semibold text-emerald-300/90">
-                {relativeTime(lastCheckin.at, now)}
-              </span>
-              {onUndoLast && (
-                <button
-                  onClick={onUndoLast}
-                  aria-label={`Undo check-in for ${lastCheckin.student.firstName} ${lastCheckin.student.lastName}`}
-                  className="flex items-center gap-1 rounded-full bg-emerald-400/15 px-2.5 py-1 text-xs font-bold text-emerald-200 hover:bg-emerald-400/25"
-                >
-                  <Undo2 className="h-3.5 w-3.5" />
-                  Undo
-                </button>
-              )}
-            </span>
-          </div>
-        ) : (
-          <div className="rounded-full border border-white/10 px-5 py-3 text-center text-sm text-white/40">
-            Waiting for the first scan…
-          </div>
-        )}
-      </div>
-
-      {/* Session stats */}
       <div
         className={cn(
-          "grid shrink-0 grid-cols-3 gap-2 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-4 text-center",
+          "flex shrink-0 flex-col items-center gap-2.5 px-4 pt-3.5 pb-[max(34px,var(--sab))]",
           chromeYields && "hidden"
         )}
       >
-        <div>
-          <p className="text-3xl font-black tabular-nums">{tally ?? "–"}</p>
-          <p className="mt-0.5 text-sm text-white/50">checked in</p>
-        </div>
-        <div>
-          <p className="text-3xl font-black tabular-nums">
-            {pct != null ? `${pct}%` : "–"}
-          </p>
-          <p className="mt-0.5 text-sm text-white/50">of school</p>
-        </div>
-        <div>
-          <p className="text-3xl font-black tabular-nums">
-            {startedAt != null ? formatElapsed(now - startedAt) : "–"}
-          </p>
-          <p className="mt-0.5 text-sm text-white/50">elapsed</p>
-        </div>
+        {showLastPill && (
+          <div className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(52,211,153,0.12)] py-2.5 pl-[18px] pr-2.5">
+            <Check className="h-4 w-4 shrink-0 text-[#6ee7b7] [--nucleo-stroke-width:2.6]" />
+            <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#6ee7b7]">
+              {lastCheckin.student.firstName} {lastCheckin.student.lastName}
+            </span>
+            <button
+              type="button"
+              onClick={onUndoLast}
+              aria-label={`Undo check-in for ${lastCheckin.student.firstName} ${lastCheckin.student.lastName}`}
+              className="flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-[rgba(52,211,153,0.16)] px-3 text-xs font-bold text-[#a7f3d0] hover:bg-[rgba(52,211,153,0.24)]"
+            >
+              <Undo2 className="h-3.5 w-3.5 [--nucleo-stroke-width:2.2]" />
+              Undo
+            </button>
+          </div>
+        )}
+        <p className="text-[15px] text-white/55">
+          <span className="text-[22px] font-black tabular-nums text-[#f5f5f4]">
+            {tally ?? "–"}
+          </span>
+          &nbsp; checked in
+        </p>
       </div>
+
+      <AnimatePresence>
+        {confirmingStop && (
+          <StopConfirm
+            eventName={event.name}
+            onCancel={() => setConfirmingStop(false)}
+            onConfirm={() => {
+              setConfirmingStop(false);
+              onStop();
+            }}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-/** Search mode: the manual page's lookup, living inside the sheet. */
+/** Ending a session is deliberate: ask once, right under the X. */
+function StopConfirm({
+  eventName,
+  onCancel,
+  onConfirm,
+}: {
+  eventName: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    confirmRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+  return (
+    <>
+      <motion.div
+        aria-hidden
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onCancel}
+        className="absolute inset-0 z-10 rounded-[48px] bg-black/60"
+      />
+      <motion.div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="stop-title"
+        aria-describedby="stop-desc"
+        initial={{ opacity: 0, scale: 0.95, y: -6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12 } }}
+        transition={{ type: "spring", stiffness: 520, damping: 38 }}
+        style={{ transformOrigin: "calc(100% - 22px) 0" }}
+        className="absolute inset-x-4 top-[calc(var(--sat)+84px)] z-20 rounded-3xl bg-[#1c1917] p-5"
+      >
+        <p id="stop-title" className="text-lg font-black tracking-tight">
+          Stop scanning?
+        </p>
+        <p id="stop-desc" className="mt-1 text-sm text-[#a8a29e]">
+          Ends check-in for {eventName} on this device. Check-ins so far are
+          kept, and you can start again from the event.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="h-11 flex-1 rounded-full bg-white/[0.08] text-sm font-bold hover:bg-white/15"
+          >
+            Keep scanning
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            onClick={onConfirm}
+            className="h-11 flex-1 rounded-full bg-[#dc2626] text-sm font-bold text-white hover:bg-[#b91c1c]"
+          >
+            Stop scanning
+          </button>
+        </div>
+      </motion.div>
+    </>
+  );
+}
+
+/** Search mode: name/number lookup, living inside the sheet. */
 function SearchPanel({
   event,
   onCheckin,
@@ -1110,11 +1197,8 @@ function SearchPanel({
 }) {
   const { session, houseById } = useSession();
   const [query, setQuery] = useState("");
-  const [grade, setGrade] = useState<number | null>(null);
   const [results, setResults] = useState<Student[]>([]);
-  const [statuses, setStatuses] = useState<
-    Record<string, "created" | "duplicate">
-  >({});
+  const [here, setHere] = useState<Set<string>>(() => new Set());
 
   // Pre-mark rows for students already checked in to this event. Rebuilt
   // from scratch so statuses never carry over from a previous event.
@@ -1122,9 +1206,7 @@ function SearchPanel({
     let cancelled = false;
     void repo.listCheckins(event.id).then((checkins) => {
       if (cancelled) return;
-      const next: Record<string, "created" | "duplicate"> = {};
-      for (const c of checkins) next[c.studentId] = "duplicate";
-      setStatuses(next);
+      setHere(new Set(checkins.map((c) => c.studentId)));
     });
     return () => {
       cancelled = true;
@@ -1135,10 +1217,9 @@ function SearchPanel({
   useEffect(() => {
     let cancelled = false;
     const run = () => {
-      const search =
-        !query.trim() && grade === null
-          ? Promise.resolve([])
-          : repo.searchStudents(query, grade ?? undefined);
+      const search = !query.trim()
+        ? Promise.resolve([])
+        : repo.searchStudents(query);
       void search.then((r) => {
         if (!cancelled) setResults(r);
       });
@@ -1148,7 +1229,7 @@ function SearchPanel({
       cancelled = true;
       clearTimeout(t);
     };
-  }, [query, grade]);
+  }, [query]);
 
   const shown = results.slice(0, RESULT_CAP);
 
@@ -1165,78 +1246,75 @@ function SearchPanel({
     } else {
       beep("duplicate");
     }
-    setStatuses((prev) => ({
-      ...prev,
-      [student.id]: prev[student.id] === "created" ? "created" : result.status,
-    }));
+    setHere((prev) => new Set(prev).add(student.id));
   };
 
   return (
-    <div
-      data-scroll-region
-      className="mx-4 flex min-h-0 flex-1 flex-col gap-2.5 rounded-3xl bg-stone-900 p-3.5"
-    >
-      <Input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search name or student number…"
-        className="border-transparent bg-white/10 text-white placeholder:text-white/40"
-        autoFocus
-      />
-      <GradeFilter value={grade} onChange={setGrade} variant="dark" />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div className="mx-4 flex min-h-0 flex-1 flex-col gap-2">
+      <label
+        className={cn(
+          "flex h-[46px] shrink-0 items-center gap-2.5 rounded-2xl px-3.5 transition-colors",
+          query ? "bg-white/[0.12]" : "bg-[#1c1917]"
+        )}
+      >
+        <Search
+          className={cn(
+            "h-[18px] w-[18px] shrink-0",
+            query ? "text-[#a8a29e]" : "text-[#78716c]"
+          )}
+        />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search name or number"
+          aria-label="Search students"
+          className="h-full min-w-0 flex-1 bg-transparent text-base text-[#f5f5f4] placeholder:text-[#78716c] focus:outline-none focus-visible:outline-none"
+          autoFocus
+        />
+      </label>
+      <div
+        data-scroll-region
+        className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
+      >
         {shown.length === 0 ? (
           <p className="py-8 text-center text-sm text-white/50">
-            {query.trim() || grade !== null
+            {query.trim()
               ? "No students match."
-              : "Search by name or number, or pick a grade."}
+              : "Type a name or student number."}
           </p>
         ) : (
           <>
             {results.length > RESULT_CAP && (
-              <p className="pb-1 text-[11px] text-white/40">
+              <p className="px-1 pb-2 text-[11px] text-white/40">
                 Showing first {RESULT_CAP} of {results.length} — keep typing.
               </p>
             )}
-            {shown.map((s) => {
-              const status = statuses[s.id];
-              const house = houseById(s.houseId);
-              return (
-                <div
-                  key={s.id}
-                  className="flex items-center gap-2.5 border-t border-white/5 py-2.5 first:border-t-0"
-                >
-                  <span
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: house?.color }}
+            <StudentGroup>
+              {shown.map((s) => {
+                const house = houseById(s.houseId);
+                const name = `${s.firstName} ${s.lastName}`;
+                return (
+                  <StudentRow
+                    key={s.id}
+                    surface="scanner"
+                    color={house?.color}
+                    name={name}
+                    meta={studentMeta(s.grade, house?.name)}
+                    right={
+                      here.has(s.id) ? (
+                        <HereMark onScanner />
+                      ) : (
+                        <CheckInPill
+                          onScanner
+                          label={`Check in ${name}`}
+                          onClick={() => void checkIn(s)}
+                        />
+                      )
+                    }
                   />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-bold">
-                      {s.firstName} {s.lastName}
-                    </p>
-                    <p className="text-[11px] text-white/50">
-                      Gr. {s.grade} · #{s.studentNumber} · {house?.name}
-                    </p>
-                  </div>
-                  {status === "created" ? (
-                    <span className="shrink-0 text-[11.5px] font-extrabold text-emerald-300">
-                      ✓ Checked in
-                    </span>
-                  ) : status === "duplicate" ? (
-                    <span className="shrink-0 text-[11.5px] font-extrabold text-amber-300">
-                      Already in
-                    </span>
-                  ) : (
-                    <button
-                      onClick={() => void checkIn(s)}
-                      className="shrink-0 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-stone-900"
-                    >
-                      Check in
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })}
+            </StudentGroup>
           </>
         )}
       </div>
@@ -1244,21 +1322,22 @@ function SearchPanel({
   );
 }
 
-function ScanOverlay({
+/** Checked in / already in / unknown, replacing the camera view. */
+function ScanVerdict({
   overlay,
-  houseColor,
-  houseName,
+  house,
   onSearch,
+  onUndo,
   onDismiss,
 }: {
   overlay: Overlay;
-  houseColor?: string;
-  houseName?: string;
+  house: House | undefined;
   onSearch: () => void;
+  onUndo?: () => void;
   onDismiss: () => void;
 }) {
   const motionProps = {
-    initial: { opacity: 0, scale: 0.94 },
+    initial: { opacity: 0, scale: 0.97 },
     animate: { opacity: 1, scale: 1 },
     exit: { opacity: 0, transition: { duration: 0.1 } },
     transition: { type: "spring", stiffness: 600, damping: 40 },
@@ -1268,17 +1347,28 @@ function ScanOverlay({
     return (
       <motion.div
         {...motionProps}
-        className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-red-700/95 px-8 text-center"
+        role="status"
+        onClick={onDismiss}
+        className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-3xl p-8 text-center"
+        style={{ background: PANEL }}
       >
-        <TriangleAlert className="h-14 w-14" />
-        <p className="text-2xl font-black">Code not recognized</p>
-        <p className="break-all text-sm text-white/80">{overlay.code}</p>
-        <Button variant="secondary" size="lg" className="mt-2" onClick={onSearch}>
-          <Search className="h-4 w-4" />
-          Search instead
-        </Button>
-        <button className="text-sm text-white/70 underline" onClick={onDismiss}>
-          Keep scanning
+        <div className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[rgba(220,38,38,0.16)]">
+          <TriangleAlert className="h-9 w-9 text-[#fca5a5] [--nucleo-stroke-width:2.4]" />
+        </div>
+        <p className="mt-1.5 text-[28px] font-black leading-[1.1] tracking-[-0.02em]">
+          Not a VC pass
+        </p>
+        <p className="sr-only">Code not recognized: {overlay.code}</p>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSearch();
+          }}
+          className="mt-3.5 inline-flex h-[42px] items-center gap-1.5 rounded-full bg-[#e7e5e4] px-3.5 text-[13px] font-bold text-[#0c0a09]"
+        >
+          <Search className="h-4 w-4 [--nucleo-stroke-width:2.4]" />
+          Search by name
         </button>
       </motion.div>
     );
@@ -1286,50 +1376,47 @@ function ScanOverlay({
 
   const { student } = overlay;
   const isDup = overlay.kind === "duplicate";
+  const panel = house
+    ? `color-mix(in srgb, ${PANEL} 86%, ${houseShades(house.color).src})`
+    : PANEL;
   return (
     <motion.div
       {...motionProps}
-      className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center",
-        isDup ? "bg-amber-500/95 text-stone-900" : "bg-emerald-600/95 text-white"
-      )}
+      role="status"
       onClick={onDismiss}
+      className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 rounded-3xl p-8 text-center"
+      style={{ background: panel }}
     >
-      <div
-        className={cn(
-          "flex h-16 w-16 items-center justify-center rounded-full",
-          isDup ? "bg-stone-900/10" : "bg-white/20"
-        )}
-      >
-        {isDup ? (
-          <TriangleAlert className="h-9 w-9" />
-        ) : (
-          <Check className="h-10 w-10 stroke-[3]" />
-        )}
-      </div>
-      {isDup && (
-        <p className="text-lg font-bold uppercase tracking-wide">
-          Already checked in
-        </p>
-      )}
-      <p className="text-3xl font-black leading-tight">
-        {student.firstName} {student.lastName}
-      </p>
-      <p
-        className={cn(
-          "text-lg font-semibold",
-          isDup ? "text-stone-800" : "text-white/90"
-        )}
-      >
-        Grade {student.grade}
-      </p>
-      {houseName && (
-        <span
-          className="mt-1 rounded-full px-4 py-1.5 text-sm font-bold text-white shadow"
-          style={{ backgroundColor: houseColor && houseInk(houseColor) }}
-        >
-          {houseName}
+      {isDup ? (
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[rgba(245,158,11,0.16)] px-3.5 text-[13px] font-extrabold tracking-[0.02em] text-[#fcd34d]">
+          <CheckDouble className="h-[15px] w-[15px] [--nucleo-stroke-width:2.4]" />
+          Already checked in · {relativeTime(overlay.at)}
         </span>
+      ) : (
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[rgba(16,185,129,0.16)] px-3.5 text-[13px] font-extrabold tracking-[0.02em] text-[#6ee7b7]">
+          <Check className="h-[15px] w-[15px] [--nucleo-stroke-width:2.6]" />
+          Checked in
+        </span>
+      )}
+      <StudentIdentity
+        className="mt-3.5"
+        onDark
+        name={`${student.firstName} ${student.lastName}`}
+        grade={student.grade}
+        house={house}
+      />
+      {onUndo && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onUndo();
+          }}
+          className="mt-3.5 inline-flex h-9 items-center gap-1.5 rounded-full bg-white/[0.08] px-3.5 text-[13px] font-bold hover:bg-white/15"
+        >
+          <Undo2 className="h-[15px] w-[15px] [--nucleo-stroke-width:2.2]" />
+          Undo
+        </button>
       )}
     </motion.div>
   );

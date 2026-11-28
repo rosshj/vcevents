@@ -8,18 +8,19 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, TriangleAlert, UserCheck } from "@/components/nucleo";
+import { Check, UserCheck } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
-import { METHOD_META } from "@/components/method-meta";
+import { StudentIdentity } from "@/components/identity";
 import { repo } from "@/lib/repo";
-import { formatDateTime, formatEventDate } from "@/lib/format";
-import { houseTint, houseInk } from "@/lib/config";
+import { formatShortDate } from "@/lib/format";
 import type { Checkin, SchoolEvent, Student } from "@/lib/types";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { BOTTOM_SHEET_IDS, BottomSheet } from "@/components/ui/sheet";
+import { BIG_BUTTON, SectionLabel } from "@/components/ui/kit";
+import { useToast } from "@/components/ui/toast";
 import { StudentForm } from "@/components/student-form";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
+import { houseVars } from "@/lib/config";
+import { cn } from "@/lib/utils";
 
 interface StudentSheetContextValue {
   openStudent: (studentId: string) => void;
@@ -44,21 +45,26 @@ interface HistoryRow {
   event: SchoolEvent | null;
 }
 
+/**
+ * The student card: the sheet sizes to its content and wears the
+ * student's house. Crest-led identity, a big Check in (to the event being
+ * run), then their check-ins.
+ */
 function SheetBody({
   studentId,
   onClose,
+  onHouseColor,
 }: {
   studentId: string;
   onClose: () => void;
+  /** Lets the provider tint the sheet surface once the house is known. */
+  onHouseColor: (color: string | null) => void;
 }) {
   const { session, houseById } = useSession();
+  const { toast } = useToast();
   const [student, setStudent] = useState<Student | null>(null);
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [activeEvent, setActiveEvent] = useState<SchoolEvent | null>(null);
-  const [checkinResult, setCheckinResult] = useState<
-    "created" | "duplicate" | null
-  >(null);
-  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,19 +90,22 @@ function SheetBody({
     return () => {
       cancelled = true;
     };
-  }, [studentId, session.activeEventId, version]);
+  }, [studentId, session.activeEventId]);
+
+  const house = student ? houseById(student.houseId) : undefined;
+  useEffect(() => {
+    onHouseColor(house?.color ?? null);
+  }, [house?.color, onHouseColor]);
 
   if (!student) {
     return (
-      <div className="px-5 pt-4">
-        <div className="h-48 animate-pulse rounded-3xl bg-stone-200/60" />
+      <div className="px-5 pb-10 pt-6">
+        <div className="h-48 animate-pulse rounded-[26px] bg-raised" />
       </div>
     );
   }
 
-  const house = houseById(student.houseId);
-  const crestColor = house?.color ?? "#292524";
-  const color = houseInk(crestColor);
+  const name = `${student.firstName} ${student.lastName}`;
   const alreadyInActive =
     activeEvent != null &&
     (history?.some((h) => h.checkin.eventId === activeEvent.id) ?? false);
@@ -109,139 +118,122 @@ function SheetBody({
       method: "manual",
       operatorId: session.staffId ?? "unknown",
     });
-    setCheckinResult(result.status);
-    setVersion((v) => v + 1);
     window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
+    onClose();
+    if (result.status === "created") {
+      const checkinId = result.checkin.id;
+      toast({
+        message: `${name} checked in`,
+        tone: "success",
+        action: {
+          label: "Undo",
+          onPress: async () => {
+            await repo.undoCheckin(checkinId);
+            window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
+          },
+        },
+      });
+    } else {
+      toast({
+        message: `${name} is already checked in`,
+        tone: "warning",
+      });
+    }
   };
 
-  const initials = `${student.firstName[0] ?? ""}${student.lastName[0] ?? ""}`;
-
   return (
-    <div>
-      {/* Contact card: the house-color cover carries the grab handle and
-          the whole identity block — the sheet as a profile, not a form. */}
-      <div
-        className="w-full px-5 pb-7 pt-3 text-center"
-        style={{
-          background: `linear-gradient(170deg, ${color}, color-mix(in srgb, ${color} 72%, black))`,
-        }}
-      >
+    <div style={houseVars(house?.color)}>
+      <div className="flex justify-center pb-0.5 pt-2.5">
         <span
           aria-hidden
-          className="mx-auto block h-1.5 w-10 rounded-full bg-white/40"
+          className="block h-[5px] w-10 rounded-full bg-ink-3/40"
         />
-        <div
-          className="mx-auto mt-6 flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-soft"
-          aria-hidden
-        >
-          <span
-            className="flex h-[68px] w-[68px] items-center justify-center rounded-full text-xl font-black"
-            style={{ background: houseTint(crestColor, 14), color }}
-          >
-            {initials}
-          </span>
-        </div>
-        <p className="mt-3 text-2xl font-black tracking-tight text-white">
-          {student.firstName} {student.lastName}
-        </p>
-        <p className="mt-0.5 text-sm text-white/75">
-          Grade {student.grade} · #{student.studentNumber}
-        </p>
-        <div className="mt-3.5 flex items-center justify-center gap-1.5">
-          <span
-            className="inline-block rounded-full bg-white px-3.5 py-1.5 text-xs font-bold"
-            style={{ color }}
-          >
-            {house?.name} House
-          </span>
-          {student.pending && <Badge variant="amber">pending</Badge>}
-        </div>
+      </div>
+      <div className="px-5 pt-3.5">
+        <StudentIdentity name={name} grade={student.grade} house={house} />
       </div>
 
-      {history && (
-        <p className="px-5 pt-4 text-center text-xs font-semibold text-stone-400">
-          {history.length === 0
-            ? "No check-ins yet this year"
-            : `${history.length} check-in${history.length === 1 ? "" : "s"} this year`}
+      <div className="flex flex-col gap-[18px] px-5 pb-10 pt-[22px]">
+        {activeEvent &&
+          (alreadyInActive ? (
+            <div className="flex flex-col gap-2">
+              <div className="bg-house-raised flex h-[54px] w-full items-center justify-center gap-2 rounded-full text-base font-bold text-live">
+                <Check className="h-[18px] w-[18px] [--nucleo-stroke-width:2.6]" />
+                Here
+              </div>
+              <p className="truncate text-center text-xs text-ink-2">
+                at {activeEvent.name}
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                className={cn(BIG_BUTTON, "bg-house-prim")}
+                onClick={() => void checkInNow()}
+              >
+                <UserCheck />
+                Check in
+              </button>
+              <p className="truncate text-center text-xs text-ink-2">
+                to {activeEvent.name}
+              </p>
+            </div>
+          ))}
+
+        <div>
+          {!history ? (
+            <div className="h-24 animate-pulse rounded-[18px] bg-raised" />
+          ) : (
+            <>
+              <SectionLabel>
+                {history.length === 1
+                  ? "1 check-in"
+                  : `${history.length} check-ins`}
+              </SectionLabel>
+              {history.length === 0 ? (
+                <p className="bg-house-raised rounded-[18px] px-4 py-3.5 text-[15px] font-semibold text-ink-2">
+                  No check-ins yet
+                </p>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {history.map(({ checkin, event }) => (
+                    <Link
+                      key={checkin.id}
+                      href={event ? `/events/${event.id}` : "/events"}
+                      onClick={onClose}
+                      className="bg-house-raised flex items-center gap-3 rounded-[18px] px-4 py-3.5 transition-[filter] hover:brightness-110"
+                    >
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">
+                        {event?.name ?? "(event removed)"}
+                      </span>
+                      {event && (
+                        <span className="shrink-0 text-[13px] font-semibold text-ink-2">
+                          {formatShortDate(event.date)}
+                        </span>
+                      )}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <p className="text-center text-xs text-ink-3">
+          Student #{student.studentNumber}
+          {student.pending && (
+            <span className="font-semibold text-warn"> · pending</span>
+          )}
         </p>
-      )}
-
-      <div className="space-y-4 px-5 pt-4">
-      {activeEvent &&
-        (checkinResult === "created" ? (
-          <div className="flex items-center gap-2 rounded-2xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800">
-            <Check className="h-4 w-4" />
-            Checked in to {activeEvent.name}
-          </div>
-        ) : checkinResult === "duplicate" || alreadyInActive ? (
-          <div className="flex items-center gap-2 rounded-2xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-800">
-            <TriangleAlert className="h-4 w-4" />
-            Already checked in to {activeEvent.name}
-          </div>
-        ) : (
-          <div>
-            <Button size="lg" className="w-full" onClick={checkInNow}>
-              <UserCheck className="h-5 w-5" />
-              Check in
-            </Button>
-            <p className="mt-1.5 truncate text-center text-xs text-stone-400">
-              to {activeEvent.name}
-            </p>
-          </div>
-        ))}
-
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Check-in history
-        </h2>
-        {!history ? (
-          <div className="h-24 animate-pulse rounded-3xl bg-stone-200/60" />
-        ) : history.length === 0 ? (
-          <div className="rounded-3xl bg-stone-50 p-6 text-center">
-            <CalendarDays className="mx-auto h-7 w-7 text-stone-300" />
-            <p className="mt-2 text-sm font-semibold text-stone-700">
-              No check-ins yet
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-3xl bg-stone-50">
-            {history.map(({ checkin, event }) => {
-              const method = METHOD_META[checkin.method];
-              return (
-                <Link
-                  key={checkin.id}
-                  href={event ? `/events/${event.id}` : "/events"}
-                  onClick={onClose}
-                  className="flex items-center gap-3 border-b border-stone-200/60 px-4 py-2.5 last:border-0 hover:bg-stone-100"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-stone-900">
-                      {event?.name ?? "(event removed)"}
-                    </p>
-                    <p className="flex items-center gap-1 text-xs text-stone-500">
-                      <method.Icon className="h-3 w-3" />
-                      {method.label} · {formatDateTime(checkin.createdAt)}
-                    </p>
-                  </div>
-                  {event && (
-                    <span className="shrink-0 text-xs text-stone-400">
-                      {formatEventDate(event.date)}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </div>
       </div>
     </div>
   );
 }
 
 /**
- * App-wide bottom sheet for student details — open it from any screen
- * (students list, event check-ins, reports) without losing your place.
+ * App-wide bottom sheet for students — open it from any screen (students
+ * list, event check-ins, reports) without losing your place.
  */
 export function StudentSheetProvider({
   children,
@@ -250,6 +242,7 @@ export function StudentSheetProvider({
 }) {
   const [open, setOpen] = useState(false);
   const [studentId, setStudentId] = useState<string | null>(null);
+  const [cardColor, setCardColor] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   // Remount the form on every open so it never shows the previous run's
   // values or "Saved" state.
@@ -263,6 +256,7 @@ export function StudentSheetProvider({
     setAddCount((n) => n + 1);
     setAddOpen(true);
   }, []);
+  const closeStudent = useCallback(() => setOpen(false), []);
 
   return (
     <StudentSheetContext.Provider value={{ openStudent, openAddStudent }}>
@@ -271,41 +265,55 @@ export function StudentSheetProvider({
       <BottomSheet
         presented={open}
         onPresentedChange={setOpen}
-        title="Student details"
+        title="Student"
         componentId={BOTTOM_SHEET_IDS.student}
         flush
+        fit
+        surfaceClassName={cardColor ? "bg-house-card" : undefined}
+        surfaceStyle={cardColor ? houseVars(cardColor) : undefined}
         content={
           studentId && (
             // Keyed so opening a second student never flashes the
-            // previous student's profile while the fetch resolves.
+            // previous student's card while the fetch resolves.
             <SheetBody
               key={studentId}
               studentId={studentId}
-              onClose={() => setOpen(false)}
+              onClose={closeStudent}
+              onHouseColor={setCardColor}
             />
           )
         }
       >
         {/* Forms in a sheet: Silk's Scroll keeps the focused input above
-            the on-screen keyboard, which is what vaul couldn't do for us. */}
+            the on-screen keyboard. */}
         <BottomSheet
           presented={addOpen}
           onPresentedChange={setAddOpen}
           title="Add student"
           componentId={BOTTOM_SHEET_IDS.addStudent}
           content={
-            <>
-              <h2 className="mb-4 text-2xl font-bold text-stone-900">
-                Add student
-              </h2>
+            <div className="flex flex-col gap-[18px] pb-4">
+              <div className="flex items-center justify-between pt-1">
+                <h2 className="text-[22px] font-black tracking-[-0.02em] text-ink">
+                  Add student
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setAddOpen(false)}
+                  className="text-sm font-semibold text-ink-2 hover:text-ink"
+                >
+                  Cancel
+                </button>
+              </div>
               <StudentForm
                 key={addCount}
+                onNavigate={() => setAddOpen(false)}
                 onSaved={() => {
                   setAddOpen(false);
                   window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
                 }}
               />
-            </>
+            </div>
           }
         >
           {children}

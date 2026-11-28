@@ -2,12 +2,12 @@
 
 import { useSession } from "@/components/session-provider";
 import { cn } from "@/lib/utils";
-import { houseInk } from "@/lib/config";
 
 /**
- * House filter chips. Unlike the grade filter this one wears the house
- * colors — house identity is the app's whole visual language, so the
- * selected chip fills with the house's own color.
+ * House filter chips. The row bleeds to both screen edges (negative side
+ * margins equal to the page gutter, matching padding back) so chips scroll
+ * off the edge instead of being clipped at the gutter. Chips stay neutral;
+ * the house shows only as a dot.
  */
 export function HouseFilter({
   value,
@@ -20,11 +20,16 @@ export function HouseFilter({
 }) {
   const { houses } = useSession();
   if (houses.length === 0) return null;
+  const chip =
+    "flex h-[34px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-[13px] text-[13px] font-semibold transition-colors";
   return (
     <div
       role="radiogroup"
       aria-label="Filter by house"
-      className={cn("flex gap-1.5 overflow-x-auto", className)}
+      className={cn(
+        "no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4",
+        className
+      )}
     >
       <button
         type="button"
@@ -32,13 +37,13 @@ export function HouseFilter({
         aria-checked={value === null}
         onClick={() => onChange(null)}
         className={cn(
-          "shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
+          chip,
           value === null
-            ? "bg-stone-900 text-white"
-            : "bg-stone-100 text-stone-500 hover:bg-stone-200"
+            ? "bg-prim text-prim-fg"
+            : "bg-card text-ink-soft hover:bg-raised"
         )}
       >
-        All houses
+        All
       </button>
       {houses.map((h) => {
         const active = value === h.id;
@@ -50,17 +55,17 @@ export function HouseFilter({
             aria-checked={active}
             onClick={() => onChange(active ? null : h.id)}
             className={cn(
-              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-colors",
-              !active && "bg-stone-100 text-stone-600 hover:bg-stone-200"
+              chip,
+              active
+                ? "bg-prim text-prim-fg"
+                : "bg-card text-ink-soft hover:bg-raised"
             )}
-            style={active ? { backgroundColor: houseInk(h.color), color: "white" } : undefined}
           >
-            {!active && (
-              <span
-                className="h-2 w-2 shrink-0 rounded-full"
-                style={{ backgroundColor: h.color }}
-              />
-            )}
+            <span
+              aria-hidden
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: h.color }}
+            />
             {h.name}
           </button>
         );

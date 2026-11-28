@@ -62,7 +62,7 @@ export function ConfirmButton({
         "flex w-full items-center justify-center gap-2 rounded-full px-5 py-3.5 text-sm font-bold transition-colors disabled:opacity-60",
         armed
           ? "bg-red-600 text-white hover:bg-red-700"
-          : "bg-red-50 text-red-700 hover:bg-red-100",
+          : "bg-danger-bg text-danger hover:opacity-90",
         className
       )}
     >

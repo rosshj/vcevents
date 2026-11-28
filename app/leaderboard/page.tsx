@@ -1,42 +1,34 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChevronRight, Crown, Plus } from "@/components/nucleo";
+import { Plus, Trophy } from "@/components/nucleo";
 import { usePageChrome } from "@/components/page-header";
 import { useSession } from "@/components/session-provider";
 import { useHouseSheet } from "@/components/house-sheet";
+import { HouseCrest } from "@/components/house-crest";
 import { repo } from "@/lib/repo";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
 import { canManageHouses } from "@/lib/permissions";
+import { eventTiming } from "@/lib/format";
 import type { LeaderboardRow } from "@/lib/types";
 import { Screen } from "@/components/guard";
-import { buttonVariants } from "@/components/ui/button";
-import { houseTint, houseInk } from "@/lib/config";
+import { houseVars } from "@/lib/config";
+import { cn } from "@/lib/utils";
 
 export default function LeaderboardPage() {
   const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
+  const [eventsSoFar, setEventsSoFar] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
   const { session } = useSession();
   const { openNewHouse } = useHouseSheet();
-  const { role } = session;
   usePageChrome({
-    title: "House Standings",
-    subtitle: "Points awarded so far this year",
-    actions: useMemo(
-      () =>
-        canManageHouses(role) ? (
-          <button
-            onClick={openNewHouse}
-            className={buttonVariants({ size: "sm" })}
-          >
-            <Plus className="h-4 w-4" />
-            House
-          </button>
-        ) : undefined,
-      [role, openNewHouse]
-    ),
+    title: "Standings",
+    subtitle:
+      eventsSoFar != null
+        ? `After ${eventsSoFar} event${eventsSoFar === 1 ? "" : "s"}`
+        : undefined,
   });
 
   useEffect(() => {
@@ -47,9 +39,15 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-    void repo.leaderboard().then((r) => {
-      if (!cancelled) setRows(r);
-    });
+    void Promise.all([repo.leaderboard(), repo.listEvents()]).then(
+      ([r, events]) => {
+        if (cancelled) return;
+        setRows(r);
+        setEventsSoFar(
+          events.filter((e) => eventTiming(e.date) !== "future").length
+        );
+      }
+    );
     return () => {
       cancelled = true;
     };
@@ -57,9 +55,9 @@ export default function LeaderboardPage() {
 
   if (!rows) {
     return (
-      <Screen className="space-y-3">
+      <Screen className="flex flex-col gap-2">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-24 animate-pulse rounded-2xl bg-stone-200/60" />
+          <div key={i} className="h-[72px] animate-pulse rounded-3xl bg-card" />
         ))}
       </Screen>
     );
@@ -68,90 +66,110 @@ export default function LeaderboardPage() {
   const max = Math.max(...rows.map((r) => r.points), 1);
 
   return (
-    <Screen className="space-y-4">
+    <Screen className="flex flex-col gap-2">
       <motion.div
-        className="space-y-3"
+        className="flex flex-col gap-2"
         initial="hidden"
         animate="show"
-        variants={{ show: { transition: { staggerChildren: 0.07 } } }}
+        variants={{ show: { transition: { staggerChildren: 0.06 } } }}
       >
-        {rows.map((row, i) => (
-          <motion.div
-            key={row.house.id}
-            variants={{
-              hidden: { opacity: 0, y: 16 },
-              show: {
-                opacity: 1,
-                y: 0,
-                transition: { type: "spring", stiffness: 350, damping: 30 },
-              },
-            }}
-            className="relative overflow-hidden rounded-3xl shadow-soft"
-            style={{
-              background: houseTint(row.house.color, i === 0 ? 16 : 9),
-            }}
-          >
-            <Link
-              href={`/houses/${row.house.id}`}
-              className="flex items-center gap-4 p-5 transition-opacity hover:opacity-90"
+        {rows.map((row, i) => {
+          const lead = i === 0 && row.points > 0;
+          return (
+            <motion.div
+              key={row.house.id}
+              variants={{
+                hidden: { opacity: 0, y: 12 },
+                show: {
+                  opacity: 1,
+                  y: 0,
+                  transition: { type: "spring", stiffness: 350, damping: 30 },
+                },
+              }}
+              style={houseVars(row.house.color)}
             >
-              <div
-                className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl text-lg font-black text-white shadow-soft"
-                style={{ backgroundColor: houseInk(row.house.color) }}
+              <Link
+                href={`/houses/${row.house.id}`}
+                className={cn(
+                  "bg-house-card flex items-center gap-3 rounded-3xl pl-3 pr-4 transition-[filter] hover:brightness-110",
+                  lead ? "py-4" : "py-3.5"
+                )}
               >
-                {i + 1}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <p
-                    className="text-lg font-extrabold"
-                    style={{ color: houseInk(row.house.color) }}
-                  >
-                    {row.house.name}
-                  </p>
-                  {i === 0 && row.points > 0 && (
-                    <Crown className="h-4 w-4 text-amber-500" />
+                <span
+                  className={cn(
+                    "w-4 shrink-0 text-center text-[15px] font-black",
+                    lead ? "text-house" : "text-ink-3"
                   )}
-                </div>
-                <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-white/70">
-                  <motion.div
-                    className="h-full rounded-full"
-                    initial={{ width: 0 }}
-                    animate={{
-                      width: `${Math.max((row.points / max) * 100, 2)}%`,
-                    }}
-                    transition={{
-                      delay: 0.25 + i * 0.07,
-                      duration: 0.6,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                    style={{ backgroundColor: row.house.color }}
-                  />
-                </div>
-              </div>
-              <div className="shrink-0 text-right">
-                <p
-                  className="text-2xl font-black tabular-nums"
-                  style={{ color: houseInk(row.house.color) }}
                 >
-                  {row.points}
-                </p>
-                <p className="text-[11px] font-medium uppercase tracking-wide text-stone-500">
-                  points
-                </p>
-              </div>
-              <ChevronRight
-                className="h-4 w-4 shrink-0"
-                style={{ color: houseInk(row.house.color) }}
-              />
-            </Link>
-          </motion.div>
-        ))}
+                  {i + 1}
+                </span>
+                <HouseCrest
+                  house={row.house}
+                  size={lead ? 56 : 46}
+                  style={{ margin: "-4px 0" }}
+                />
+                <span className="flex min-w-0 flex-1 flex-col gap-2">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex min-w-0 items-center gap-1.5 font-extrabold text-ink",
+                        lead ? "text-lg" : "text-base"
+                      )}
+                    >
+                      <span className="truncate">{row.house.name}</span>
+                      {lead && (
+                        <Trophy
+                          aria-label="Leader"
+                          className="text-house h-4 w-4 shrink-0 [--nucleo-stroke-width:2.2]"
+                        />
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        "font-black tabular-nums text-ink",
+                        lead ? "text-[22px]" : "text-lg"
+                      )}
+                    >
+                      {row.points}
+                      <span className="sr-only"> points</span>
+                    </span>
+                  </span>
+                  <span className="h-[5px] overflow-hidden rounded-full bg-track">
+                    <motion.span
+                      className="block h-full rounded-full"
+                      initial={{ width: 0 }}
+                      animate={{
+                        width: `${Math.max((row.points / max) * 100, 2)}%`,
+                      }}
+                      transition={{
+                        delay: 0.2 + i * 0.06,
+                        duration: 0.6,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                      style={{ backgroundColor: row.house.color }}
+                    />
+                  </span>
+                </span>
+              </Link>
+            </motion.div>
+          );
+        })}
       </motion.div>
 
-      <p className="text-xs text-stone-400">
-        Tap a house for its event history. Points are awarded by House
-        Directors after each event.
+      {canManageHouses(session.role) && (
+        <button
+          type="button"
+          onClick={openNewHouse}
+          className="mt-1 flex items-center gap-2.5 rounded-[18px] bg-card px-4 py-3.5 text-sm font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink"
+        >
+          <Plus className="h-4 w-4" />
+          Add a house
+        </button>
+      )}
+
+      <p className="mt-2 px-1 text-xs text-ink-3">
+        Points are awarded by House Directors after each event. Tap a house
+        for its history.
       </p>
     </Screen>
   );

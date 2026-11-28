@@ -20,7 +20,7 @@ function envFlag(name: string, fallback: boolean): boolean {
 }
 
 /**
- * The Me tab's role switcher, ID-card simulator, and data reset.
+ * The Account page's role switcher, ID-card simulator, and data reset.
  *
  * On everywhere by default. There is no sign-in yet, so mock auth IS the
  * auth: with this off, whoever opens the deployment is stuck as whichever
@@ -35,7 +35,7 @@ function envFlag(name: string, fallback: boolean): boolean {
 export const devToolsFlag = flag<boolean>({
   key: "dev-tools",
   description:
-    "Show the role switcher, ID simulator, and reset-data controls on the Me tab.",
+    "Show the role switcher, ID simulator, and reset-data controls on the Account page.",
   defaultValue: true,
   decide: () => envFlag("DEV_TOOLS", true),
 });

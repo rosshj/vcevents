@@ -32,6 +32,8 @@ interface SessionContextValue {
   setStaffId: (staffId: string) => void;
   setActiveEventId: (eventId: string | null) => void;
   houseById: (id: string) => House | undefined;
+  /** Mock-auth sign out: forget the session and start over at "/". */
+  signOut: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -156,6 +158,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [persist]
   );
 
+  const signOut = useCallback(async () => {
+    await repo.clearSession();
+    window.location.href = "/";
+  }, []);
+
   const value = useMemo<SessionContextValue>(() => {
     const currentStaff = staff.find((st) => st.id === session.staffId) ?? null;
     return {
@@ -170,6 +177,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setStaffId,
       setActiveEventId,
       houseById: (id: string) => houses.find((h) => h.id === id),
+      signOut,
     };
   }, [
     ready,
@@ -181,6 +189,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setStudentId,
     setStaffId,
     setActiveEventId,
+    signOut,
   ]);
 
   return (

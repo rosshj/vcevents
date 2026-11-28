@@ -19,7 +19,8 @@ export interface Db {
   staff: StaffUser[];
 }
 
-export const DB_VERSION = 3;
+// 4: staff carry a houseId (the menu's account block wears it).
+export const DB_VERSION = 4;
 
 /** Deterministic PRNG so "reset data" always rebuilds the same world. */
 function mulberry32(seed: number) {
@@ -89,12 +90,12 @@ export function buildSeedDb(): Db {
   }
 
   const staff: StaffUser[] = [
-    { id: "staff_01", name: "Mr. D. Kelly", role: "house_director" },
-    { id: "staff_02", name: "Ms. R. Fontaine", role: "community_teacher" },
-    { id: "staff_03", name: "Mr. J. Abello", role: "community_teacher" },
-    { id: "staff_04", name: "Br. T. Murphy", role: "community_teacher" },
-    { id: "staff_05", name: "Marcus Yee (Gr. 12 Exec)", role: "house_executive" },
-    { id: "staff_06", name: "Aidan Walsh (Gr. 11 Exec)", role: "house_executive" },
+    { id: "staff_01", name: "Mr. D. Kelly", role: "house_director", houseId: "dublin" },
+    { id: "staff_02", name: "Ms. R. Fontaine", role: "community_teacher", houseId: "cork" },
+    { id: "staff_03", name: "Mr. J. Abello", role: "community_teacher", houseId: "limerick" },
+    { id: "staff_04", name: "Br. T. Murphy", role: "community_teacher", houseId: "waterford" },
+    { id: "staff_05", name: "Marcus Yee (Gr. 12 Exec)", role: "house_executive", houseId: "limerick" },
+    { id: "staff_06", name: "Aidan Walsh (Gr. 11 Exec)", role: "house_executive", houseId: "waterford" },
   ];
 
   // 3 past, 1 today, 2 future.

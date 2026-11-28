@@ -29,6 +29,18 @@ function addDays(value: string, days: number): string {
   return toValue(d);
 }
 
+/** "today", "tomorrow", "in 21 days", "3 days ago". */
+function relativeDay(value: string, today: string): string {
+  const d = Math.round(
+    (parseLocalDate(value).getTime() - parseLocalDate(today).getTime()) /
+      86_400_000
+  );
+  if (d === 0) return "today";
+  if (d === 1) return "tomorrow";
+  if (d === -1) return "yesterday";
+  return d > 0 ? `in ${d} days` : `${-d} days ago`;
+}
+
 /** Sunday of the coming week (or today, if today is Friday-ish). */
 function nextFriday(): string {
   const d = parseLocalDate(todayString());
@@ -103,22 +115,26 @@ export function DateField({
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex h-12 w-full items-center gap-3 rounded-2xl bg-stone-100 px-4 text-left transition-colors hover:bg-stone-200/70"
+        className="flex h-[50px] w-full items-center gap-2.5 rounded-2xl bg-field px-4 text-left transition-colors hover:bg-raised-2/60"
       >
-        <CalendarDays className="h-4 w-4 shrink-0 text-stone-500" />
-        <span className="flex-1 font-semibold text-stone-900">
+        <CalendarDays className="h-[18px] w-[18px] shrink-0 text-ink-2" />
+        <span className="flex-1 text-[17px] font-semibold text-ink">
           {value
             ? parseLocalDate(value).toLocaleDateString("en-CA", {
                 weekday: "short",
-                month: "long",
+                month: "short",
                 day: "numeric",
-                year: "numeric",
               })
             : "Pick a date"}
         </span>
-        {value === today && (
-          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-            Today
+        {value && (
+          <span
+            className={cn(
+              "text-[13px]",
+              value === today ? "font-bold text-live" : "text-ink-2"
+            )}
+          >
+            {relativeDay(value, today)}
           </span>
         )}
       </button>
@@ -132,8 +148,8 @@ export function DateField({
             className={cn(
               "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
               selected === s.value
-                ? "bg-stone-900 text-white"
-                : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                ? "bg-prim text-prim-fg"
+                : "bg-field text-ink-soft hover:bg-raised-2/60"
             )}
           >
             {s.label}
@@ -150,24 +166,24 @@ export function DateField({
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
             className="overflow-hidden"
           >
-            <div className="rounded-3xl bg-white p-3 shadow-soft">
+            <div className="rounded-3xl bg-field p-3">
               <div className="mb-1 flex items-center justify-between">
                 <button
                   type="button"
                   onClick={() => shiftMonth(-1)}
                   aria-label="Previous month"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink-2 hover:bg-raised-2/60"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="text-sm font-bold text-stone-900">
+                <span className="text-sm font-bold text-ink">
                   {monthLabel}
                 </span>
                 <button
                   type="button"
                   onClick={() => shiftMonth(1)}
                   aria-label="Next month"
-                  className="flex h-8 w-8 items-center justify-center rounded-full text-stone-500 hover:bg-stone-100"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-ink-2 hover:bg-raised-2/60"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -177,7 +193,7 @@ export function DateField({
                 {WEEKDAYS.map((d, i) => (
                   <span
                     key={i}
-                    className="pb-1 text-center text-[10px] font-bold uppercase text-stone-400"
+                    className="pb-1 text-center text-[10px] font-bold uppercase text-ink-3"
                   >
                     {d}
                   </span>
@@ -196,11 +212,11 @@ export function DateField({
                       className={cn(
                         "flex h-9 items-center justify-center rounded-xl text-sm tabular-nums transition-colors",
                         isSelected
-                          ? "bg-stone-900 font-bold text-white"
+                          ? "bg-prim font-bold text-prim-fg"
                           : inMonth
-                            ? "font-semibold text-stone-700 hover:bg-stone-100"
-                            : "text-stone-300 hover:bg-stone-50",
-                        !isSelected && isToday && "ring-1 ring-inset ring-stone-900"
+                            ? "font-semibold text-ink-soft hover:bg-raised-2/60"
+                            : "text-ink-3/60 hover:bg-raised-2/40",
+                        !isSelected && isToday && "ring-1 ring-inset ring-ink"
                       )}
                     >
                       {parseLocalDate(day).getDate()}

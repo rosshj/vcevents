@@ -20,19 +20,19 @@ export function Guard({
 
   if (!ready) {
     return (
-      <div className="mx-auto w-full max-w-md px-4 py-10">
-        <div className="h-32 animate-pulse rounded-2xl bg-stone-200/60" />
+      <div className="mx-auto w-full max-w-md px-4 py-4">
+        <div className="h-32 animate-pulse rounded-[26px] bg-card" />
       </div>
     );
   }
 
   if (!allow(session.role)) {
     return (
-      <div className="mx-auto w-full max-w-md px-4 py-10">
+      <div className="mx-auto w-full max-w-md px-4 py-4">
         <Card className="flex flex-col items-center gap-3 p-8 text-center">
-          <ShieldAlert className="h-8 w-8 text-stone-400" />
-          <p className="font-semibold text-stone-900">Not available</p>
-          <p className="text-sm text-stone-500">
+          <ShieldAlert className="h-8 w-8 text-ink-3" />
+          <p className="font-semibold text-ink">Not available</p>
+          <p className="text-sm text-ink-2">
             Your current role ({ROLE_LABELS[session.role]}) can&apos;t access
             this screen.
           </p>
@@ -64,7 +64,7 @@ export function Screen({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: "easeOut" }}
-      className={`mx-auto w-full ${wide ? "max-w-2xl" : "max-w-md"} px-5 py-4 ${className}`}
+      className={`mx-auto w-full ${wide ? "max-w-2xl" : "max-w-md"} px-4 pb-4 pt-1 ${className}`}
     >
       {children}
     </motion.div>

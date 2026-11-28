@@ -2,24 +2,31 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardList, UserX } from "@/components/nucleo";
+import { ClipboardList, UserX } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { usePageChrome } from "@/components/page-header";
 import { Guard, Screen } from "@/components/guard";
 import { canViewReports } from "@/lib/permissions";
 import { repo } from "@/lib/repo";
-import { GRADES, houseTint } from "@/lib/config";
-import { eventTiming, formatEventDate, parseLocalDate } from "@/lib/format";
+import { GRADES } from "@/lib/config";
+import { eventTiming, formatEventDate } from "@/lib/format";
 import type { House, SchoolEvent } from "@/lib/types";
-import { Card } from "@/components/ui/card";
+import {
+  Panel,
+  SectionLabel,
+  Tile,
+  TileChevron,
+  TileMeta,
+  TileText,
+  Tiles,
+} from "@/components/ui/kit";
 import {
   chartHouseOrder,
-  EventAttendanceChart,
   GradeParticipationBars,
   GradeRadar,
   HousePie,
-  TotalCheckinsGauge,
 } from "@/components/report-charts";
+import { cn } from "@/lib/utils";
 
 interface ReportData {
   totalStudents: number;
@@ -37,44 +44,59 @@ function pct(part: number, total: number) {
   return total === 0 ? 0 : Math.round((part / total) * 100);
 }
 
-function RateRow({
-  label,
-  labelColor,
-  barColor,
-  tint,
-  participated,
-  total,
+const SHORT_STOP = new Set([
+  "welcome", "back", "grade", "night", "run", "assembly", "house", "the",
+  "annual", "day", "open", "and", "of", "a",
+]);
+
+/** "Welcome Back BBQ" → "BBQ": a one-word axis label for an event. */
+function shortEventLabel(name: string): string {
+  const words = name.split(/\s+/).filter(Boolean);
+  const pick =
+    words.find((w) => !SHORT_STOP.has(w.toLowerCase()) && !/^\d+$/.test(w)) ??
+    words[0] ??
+    "";
+  return pick.length > 7 ? pick.slice(0, 6) + "." : pick;
+}
+
+/** Check-ins per event as plain bars; today's (live) bar in green. */
+function EventBars({
+  events,
 }: {
-  label: string;
-  labelColor?: string;
-  barColor: string;
-  tint?: string;
-  participated: number;
-  total: number;
+  events: { event: SchoolEvent; count: number; live: boolean }[];
 }) {
+  const max = Math.max(...events.map((e) => e.count), 1);
   return (
-    <div
-      className="flex items-center gap-3 rounded-2xl px-4 py-2.5"
-      style={{ background: tint ?? "#fafaf9" }}
-    >
-      <span
-        className="w-20 shrink-0 text-sm font-bold"
-        style={{ color: labelColor ?? "#44403c" }}
-      >
-        {label}
-      </span>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/90">
-        <div
-          className="h-full rounded-full"
-          style={{
-            width: `${pct(participated, total)}%`,
-            backgroundColor: barColor,
-          }}
-        />
-      </div>
-      <span className="w-12 shrink-0 text-right text-sm font-bold tabular-nums text-stone-700">
-        {pct(participated, total)}%
-      </span>
+    <div className="flex h-[120px] items-end gap-2.5" role="list">
+      {events.map(({ event, count, live }) => (
+        <Link
+          key={event.id}
+          href={`/events/${event.id}`}
+          role="listitem"
+          aria-label={`${event.name}: ${count} check-ins`}
+          title={event.name}
+          className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
+        >
+          <span
+            className={cn(
+              "text-xs font-bold tabular-nums",
+              live ? "text-live" : "text-ink-2"
+            )}
+          >
+            {count}
+          </span>
+          <span
+            className={cn(
+              "w-full rounded-t",
+              live ? "bg-[#10b981]" : "bg-[#a8a29e]"
+            )}
+            style={{ height: Math.max(2, Math.round((count / max) * 82)) }}
+          />
+          <span className="max-w-full truncate text-[11px] font-semibold text-ink-3">
+            {shortEventLabel(event.name)}
+          </span>
+        </Link>
+      ))}
     </div>
   );
 }
@@ -84,7 +106,7 @@ function ReportsScreen() {
   const [data, setData] = useState<ReportData | null>(null);
   usePageChrome({
     title: "Reports",
-    subtitle: "Participation this year",
+    subtitle: "This season",
   });
 
   useEffect(() => {
@@ -174,200 +196,149 @@ function ReportsScreen() {
   if (!data) {
     return (
       <Screen>
-        <div className="h-64 animate-pulse rounded-2xl bg-stone-200/60" />
+        <div className="h-64 animate-pulse rounded-[26px] bg-card" />
       </Screen>
     );
   }
 
   const uninvolved = data.totalStudents - data.participated;
+  const maxRate = Math.max(
+    ...data.byHouse.map((h) => pct(h.participated, h.total)),
+    1
+  );
+  const barEvents = [...data.pastEvents]
+    .reverse()
+    .slice(-6)
+    .map(({ event, count }) => ({
+      event,
+      count,
+      live: eventTiming(event.date) === "today",
+    }));
 
   return (
-    <Screen className="space-y-5">
-      <Card className="p-5">
-        <TotalCheckinsGauge
-          possible={data.totalStudents * data.pastEvents.length}
-          total={data.totalCheckins}
-        />
-        <p className="mt-2 text-center text-sm text-stone-600">
-          {pct(data.participated, data.totalStudents)}% of students (
-          {data.participated} of {data.totalStudents}) have checked in to at
-          least one event
-        </p>
-      </Card>
+    <Screen className="flex flex-col gap-2.5">
+      <Panel className="p-[18px]">
+        <span className="flex items-baseline gap-2.5">
+          <span className="text-[44px] font-black leading-none text-ink">
+            {pct(data.participated, data.totalStudents)}%
+          </span>
+          <span className="text-[15px] leading-snug text-ink-2">
+            of students have come
+            <br />
+            to at least one event
+          </span>
+        </span>
+      </Panel>
 
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Check-ins per event
-        </h2>
-        <Card className="p-4 pt-5">
-          <EventAttendanceChart
-            events={(() => {
-              const seen = new Map<string, number>();
-              return [...data.pastEvents].reverse().map(({ event, count }) => {
-                const base = parseLocalDate(event.date).toLocaleDateString(
-                  "en-CA",
-                  { month: "short", day: "numeric" }
-                );
-                // Two events can share a date; labels double as chart keys.
-                const n = (seen.get(base) ?? 0) + 1;
-                seen.set(base, n);
-                return {
-                  label: n > 1 ? `${base} (${n})` : base,
-                  checkins: count,
-                };
-              });
-            })()}
-          />
-        </Card>
-        {data.pastEvents.length > 0 && (
-          <div className="mt-2 overflow-hidden rounded-3xl bg-white shadow-soft">
-            {data.pastEvents.slice(0, 6).map(({ event, count }) => (
-              <Link
-                key={event.id}
-                href={`/events/${event.id}`}
-                className="flex items-center gap-3 border-b border-stone-100 px-4 py-2.5 last:border-0 hover:bg-stone-50"
+      {barEvents.length > 0 && (
+        <Panel>
+          <SectionLabel inCard>Check-ins per event</SectionLabel>
+          <EventBars events={barEvents} />
+        </Panel>
+      )}
+
+      <Panel>
+        <SectionLabel inCard>By house</SectionLabel>
+        {[...data.byHouse]
+          .sort((a, b) => pct(b.participated, b.total) - pct(a.participated, a.total))
+          .map((h) => {
+            const rate = pct(h.participated, h.total);
+            return (
+              <div
+                key={h.house.id}
+                className="grid grid-cols-[92px_1fr_36px] items-center gap-2.5 text-[13px]"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-stone-900">
-                    {event.name}
-                  </p>
-                  <p className="text-xs text-stone-500">
-                    {formatEventDate(event.date)} · {count} checked in
-                  </p>
-                </div>
-                <span className="shrink-0 text-xs font-semibold text-stone-400">
-                  Recap →
+                <span className="flex min-w-0 items-center gap-[7px] font-semibold text-ink">
+                  <span
+                    aria-hidden
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: h.house.color }}
+                  />
+                  <span className="truncate">{h.house.name}</span>
                 </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Check-ins by house
-        </h2>
-        <Card className="p-5">
-          <HousePie rows={data.houseCheckins} total={data.totalCheckins} />
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="mb-1 text-xs font-bold uppercase tracking-wide text-stone-500">
-          House engagement by grade
-        </h2>
-        <p className="mb-2 text-xs text-stone-400">
-          Share of each house&apos;s students in each grade who have checked
-          in to at least one event this year.
-        </p>
-        <Card className="p-5">
-          <GradeRadar
-            houses={data.houseCheckins.map((r) => r.house)}
-            rates={data.gradeRates}
-          />
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Participation by grade
-        </h2>
-        <Card className="p-4 pt-5">
-          <GradeParticipationBars byGrade={data.byGrade} />
-        </Card>
-      </div>
-
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Participation by house
-        </h2>
-        <div className="space-y-1.5">
-          {data.byHouse.map((h) => (
-            <RateRow
-              key={h.house.id}
-              label={h.house.name}
-              labelColor={`color-mix(in srgb, ${h.house.color} 80%, black)`}
-              barColor={h.house.color}
-              tint={houseTint(h.house.color, 8)}
-              participated={h.participated}
-              total={h.total}
-            />
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Event attendance
-        </h2>
-        <div className="overflow-hidden rounded-3xl bg-white shadow-soft">
-          {data.pastEvents.map(({ event, count }) => (
-            <Link
-              key={event.id}
-              href={`/events/${event.id}`}
-              className="flex items-center gap-3 border-b border-stone-100 px-4 py-2.5 last:border-0 hover:bg-stone-50"
-            >
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-stone-900">
-                  {event.name}
-                </p>
-                <p className="text-xs text-stone-500">
-                  {formatEventDate(event.date)}
-                </p>
+                <span className="h-2 overflow-hidden rounded bg-track">
+                  <span
+                    className="block h-full rounded"
+                    style={{
+                      width: `${(rate / maxRate) * 100}%`,
+                      backgroundColor: h.house.color,
+                    }}
+                  />
+                </span>
+                <span className="text-right font-bold tabular-nums text-ink">
+                  {rate}%
+                </span>
               </div>
-              <span className="text-sm font-bold tabular-nums text-stone-700">
-                {count}
-              </span>
-              <span className="text-xs text-stone-400">
-                ({pct(count, data.totalStudents)}%)
-              </span>
-            </Link>
-          ))}
-        </div>
+            );
+          })}
+      </Panel>
+
+      <div className="mt-1.5">
+        <SectionLabel>Worth a nudge</SectionLabel>
+        <Tiles>
+          <Tile href="/reports/uninvolved">
+            <UserX className="h-5 w-5 shrink-0 text-ink-2" />
+            <TileText title="Uninvolved students" sub="No check-ins this year" />
+            <TileMeta className="text-ink">{uninvolved}</TileMeta>
+            <TileChevron />
+          </Tile>
+          <Tile href="/reports/one-and-done">
+            <ClipboardList className="h-5 w-5 shrink-0 text-ink-2" />
+            <TileText
+              title="One-and-done students"
+              sub="Came once, haven't been back"
+            />
+            <TileMeta className="text-ink">{data.oneAndDone}</TileMeta>
+            <TileChevron />
+          </Tile>
+        </Tiles>
       </div>
 
-      <div>
-        <h2 className="mb-2 text-xs font-bold uppercase tracking-wide text-stone-500">
-          Worth a nudge
-        </h2>
-        <div className="overflow-hidden rounded-3xl bg-white shadow-soft">
-          <Link
-            href="/reports/uninvolved"
-            className="flex items-center gap-3 border-b border-stone-100 px-4 py-3 hover:bg-stone-50"
-          >
-            <UserX className="h-5 w-5 shrink-0 text-stone-400" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-stone-900">
-                Uninvolved students
-              </p>
-              <p className="text-xs text-stone-500">No check-ins this year</p>
-            </div>
-            <span className="text-sm font-bold tabular-nums text-stone-700">
-              {uninvolved}
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
-          </Link>
-          <Link
-            href="/reports/one-and-done"
-            className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50"
-          >
-            <ClipboardList className="h-5 w-5 shrink-0 text-stone-400" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-stone-900">
-                One-and-done students
-              </p>
-              <p className="text-xs text-stone-500">
-                Came once, haven&apos;t returned
-              </p>
-            </div>
-            <span className="text-sm font-bold tabular-nums text-stone-700">
-              {data.oneAndDone}
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-stone-300" />
-          </Link>
-        </div>
+      <Panel className="mt-1.5">
+        <SectionLabel inCard>Check-ins by house</SectionLabel>
+        <HousePie rows={data.houseCheckins} total={data.totalCheckins} />
+      </Panel>
+
+      <Panel>
+        <SectionLabel inCard>House engagement by grade</SectionLabel>
+        <p className="-mt-1.5 text-xs text-ink-3">
+          Share of each house&apos;s students in each grade who have checked in
+          to at least one event this year.
+        </p>
+        <GradeRadar
+          houses={data.houseCheckins.map((r) => r.house)}
+          rates={data.gradeRates}
+        />
+      </Panel>
+
+      <Panel>
+        <SectionLabel inCard>Participation by grade</SectionLabel>
+        <GradeParticipationBars byGrade={data.byGrade} />
+      </Panel>
+
+      <div className="mt-1.5">
+        <SectionLabel>Event attendance</SectionLabel>
+        <Tiles>
+          {data.pastEvents.map(({ event, count }) => (
+            <Tile key={event.id} href={`/events/${event.id}`}>
+              <TileText title={event.name} sub={formatEventDate(event.date)} />
+              <TileMeta className="text-ink">
+                {count}{" "}
+                <span className="font-normal text-ink-3">
+                  ({pct(count, data.totalStudents)}%)
+                </span>
+              </TileMeta>
+              <TileChevron />
+            </Tile>
+          ))}
+        </Tiles>
       </div>
+
+      <p className="px-1 pt-1 text-xs text-ink-3">
+        {data.totalCheckins.toLocaleString()} check-ins across{" "}
+        {data.pastEvents.length} events · {data.participated} of{" "}
+        {data.totalStudents} students
+      </p>
     </Screen>
   );
 }

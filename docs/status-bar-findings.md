@@ -16,6 +16,23 @@ Status: research done, on-device test pending. Test page: `/dev/status-bar`.
   the status bar, so whatever is painted at the top is the status bar, live
   and animatable.
 
+## Update: the top-bar redesign
+
+The sticky frosted header (the `backdrop-blur` that blocked tinting, below)
+is gone. What sits at the top now:
+
+- The section title scrolls with the page; the 44px menu / back buttons are
+  `position: fixed` but far narrower than 90% of the viewport, so Safari
+  doesn't sample them. In a tab the bar therefore takes the body
+  background, which is the page colour (light `#ffffff`, dark `#0c0a09`).
+- A fixed strip in the page colour, `env(safe-area-inset-top)` tall, keeps
+  scrolled content out from under the clock in the home-screen app. In a
+  tab the inset is 0, so the strip is 0px and never qualifies.
+- `themeColor` is now emitted per colour scheme (`app/layout.tsx`), a
+  forced Light/Dark choice rewrites both metas (`lib/theme.ts`), and
+  `useThemeColor` restores whatever each meta held before (pass: house
+  colour; scanner: black).
+
 ## What Safari 26 does in a tab
 
 From WebKit's source (`LocalFrameView::fixedContainerEdges`,

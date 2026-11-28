@@ -2,22 +2,24 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Check, Trophy } from "@/components/nucleo";
+import { Check, Plus } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { Guard, Screen } from "@/components/guard";
 import { usePageHeader } from "@/components/page-header";
+import { HouseCrest } from "@/components/house-crest";
 import { canAwardPoints } from "@/lib/permissions";
 import { repo } from "@/lib/repo";
-import { formatEventDate } from "@/lib/format";
-import { houseTint, houseInk } from "@/lib/config";
+import { houseVars } from "@/lib/config";
 import type { SchoolEvent } from "@/lib/types";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import {
+  BIG_BUTTON,
+  BottomAction,
+  BottomActionSpacer,
+} from "@/components/ui/kit";
 import { DATA_CHANGED_EVENT } from "@/lib/data-events";
 import { useToast } from "@/components/ui/toast";
+import { cn } from "@/lib/utils";
 
 function AwardScreen() {
   const params = useParams<{ id: string }>();
@@ -39,8 +41,9 @@ function AwardScreen() {
     []
   );
   usePageHeader("Award points", `/events/${params.id}`, {
-    subtitle: event ? `${event.name} · ${formatEventDate(event.date)}` : undefined,
+    subtitle: event?.name,
   });
+  const [noteOpen, setNoteOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,13 +87,13 @@ function AwardScreen() {
       }, 0),
     [points]
   );
-  const maxCheckins = Math.max(...houses.map((h) => checkinsByHouse[h.id] ?? 0), 1);
 
   const save = async () => {
     if (!event) return;
     setError(null);
     if (!note.trim()) {
-      setError("A note is required — say why the points landed this way.");
+      setNoteOpen(true);
+      setError("Add a note — say why the points landed this way.");
       return;
     }
     const entries = houses.map((h) => {
@@ -134,60 +137,48 @@ function AwardScreen() {
   if (!event) {
     return (
       <Screen>
-        <div className="h-48 animate-pulse rounded-2xl bg-stone-200/60" />
+        <div className="h-48 animate-pulse rounded-[26px] bg-card" />
       </Screen>
     );
   }
 
+  const exact = totalAssigned === event.pointsPool;
+  const over = totalAssigned > event.pointsPool;
+  const showNote = noteOpen || note.trim().length > 0;
+
   return (
-    <Screen className="space-y-4">
-      {/* Name and date live in the header subtitle now. */}
-      <div className="flex justify-end">
-        <Badge variant={event.tier === "major" ? "default" : "secondary"}>
-          {event.pointsPool} pt pool
-        </Badge>
-      </div>
+    <Screen className="flex flex-col gap-3">
+      <p
+        className={cn(
+          "mx-1 flex items-center gap-2 text-sm font-semibold",
+          exact ? "text-live" : over ? "text-warn" : "text-ink-2"
+        )}
+      >
+        {exact && <Check className="h-4 w-4 [--nucleo-stroke-width:2.6]" />}
+        {totalAssigned.toLocaleString()} of {event.pointsPool.toLocaleString()} points
+        assigned
+        {over && " — over the pool"}
+      </p>
 
-      <Card className="space-y-1 p-4">
-        <p className="text-sm text-stone-600">
-          Check-ins are the input, not the answer — points are yours to call.
-        </p>
-      </Card>
-
-      <div className="space-y-2">
+      <div className="flex flex-col gap-1.5">
         {houses.map((h) => {
           const count = checkinsByHouse[h.id] ?? 0;
+          const inputId = `award-${h.id}`;
           return (
             <div
               key={h.id}
-              className="flex items-center gap-3 rounded-3xl p-4 shadow-soft"
-              style={{
-                background: houseTint(h.color, 7),
-              }}
+              className="bg-house-card flex items-center gap-3 rounded-[22px] py-2.5 pl-3 pr-2.5"
+              style={houseVars(h.color)}
             >
-              <div className="min-w-0 flex-1">
-                <p
-                  className="font-bold"
-                  style={{ color: houseInk(h.color) }}
-                >
+              <HouseCrest house={h} size={40} />
+              <label htmlFor={inputId} className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="truncate text-[15px] font-semibold text-ink">
                   {h.name}
-                </p>
-                <div className="mt-1 flex items-center gap-2">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/80">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${(count / maxCheckins) * 100}%`,
-                        backgroundColor: h.color,
-                      }}
-                    />
-                  </div>
-                  <span className="shrink-0 text-xs font-medium tabular-nums text-stone-600">
-                    {count} in
-                  </span>
-                </div>
-              </div>
-              <Input
+                </span>
+                <span className="text-xs text-ink-2">{count} checked in</span>
+              </label>
+              <input
+                id={inputId}
                 type="number"
                 min={0}
                 inputMode="numeric"
@@ -196,48 +187,52 @@ function AwardScreen() {
                 onChange={(e) =>
                   setPoints((p) => ({ ...p, [h.id]: e.target.value }))
                 }
-                className="w-24 text-right text-lg font-bold tabular-nums"
+                className="bg-house-raised focus:bg-house-raised-2 h-12 w-[84px] shrink-0 rounded-[14px] px-3.5 text-right text-xl font-extrabold tabular-nums text-ink placeholder:text-ink-3 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           );
         })}
       </div>
 
-      <p
-        className={
-          totalAssigned > event.pointsPool
-            ? "text-sm font-semibold text-amber-700"
-            : "text-sm text-stone-500"
-        }
-      >
-        {totalAssigned} of {event.pointsPool} pool points assigned
-        {totalAssigned > event.pointsPool && " — over the pool, double-check"}
-      </p>
+      {showNote ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="award-note" className="ml-1 text-[13px] font-semibold text-ink-2">
+            Note
+          </label>
+          <Textarea
+            id="award-note"
+            placeholder="e.g. Limerick ran setup and had the best turnout"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="bg-card"
+            autoFocus={noteOpen && !note}
+          />
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setNoteOpen(true)}
+          className="flex items-center gap-2.5 rounded-[18px] bg-card px-4 py-3.5 text-sm font-semibold text-ink-2 transition-colors hover:bg-raised hover:text-ink"
+        >
+          <Plus className="h-4 w-4" />
+          Add a note
+        </button>
+      )}
 
-      <div>
-        <label className="mb-1 block text-sm font-semibold text-stone-700">
-          Note <span className="text-red-600">*</span>
-        </label>
-        <Textarea
-          placeholder="e.g. Limerick ran setup and had the best turnout"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
-      </div>
+      {error && <p className="mx-1 text-sm font-medium text-danger">{error}</p>}
 
-      {error && <p className="text-sm font-medium text-red-600">{error}</p>}
-
-      <Button size="lg" className="w-full" onClick={save} disabled={saved}>
-        {saved ? (
-          <>
-            <Check className="h-5 w-5" /> Saved
-          </>
-        ) : (
-          <>
-            <Trophy className="h-5 w-5" /> Save points
-          </>
-        )}
-      </Button>
+      <BottomActionSpacer />
+      <BottomAction>
+        <button type="button" className={BIG_BUTTON} onClick={save} disabled={saved}>
+          {saved ? (
+            <>
+              <Check /> Saved
+            </>
+          ) : (
+            "Save points"
+          )}
+        </button>
+      </BottomAction>
     </Screen>
   );
 }

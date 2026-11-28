@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Share2 } from "@/components/nucleo";
+import { Check, Copy } from "@/components/nucleo";
 import { useToast } from "@/components/ui/toast";
-import type { Student } from "@/lib/types";
-import type { House } from "@/lib/types";
+import { BIG_BUTTON } from "@/components/ui/kit";
+import type { House, Student } from "@/lib/types";
 
 /**
  * Nudge lists are only useful if they can leave the app — a homeroom
- * teacher needs the names, not a screenshot. Uses the native share sheet
- * where it exists (iOS, Android) and falls back to the clipboard.
+ * teacher needs the names, not a screenshot. Copies a tab-separated list
+ * to the clipboard, falling back to the native share sheet where the
+ * clipboard isn't available.
  */
-export function ShareListButton({
+export function CopyNamesButton({
   title,
   students,
   houseById,
@@ -28,11 +29,12 @@ export function ShareListButton({
 
   const build = () => {
     const lines = [...students]
-      .sort((a, b) =>
-        a.grade - b.grade ||
-        `${a.lastName} ${a.firstName}`.localeCompare(
-          `${b.lastName} ${b.firstName}`
-        )
+      .sort(
+        (a, b) =>
+          a.grade - b.grade ||
+          `${a.lastName} ${a.firstName}`.localeCompare(
+            `${b.lastName} ${b.firstName}`
+          )
       )
       .map(
         (s) =>
@@ -43,34 +45,37 @@ export function ShareListButton({
     return [title, note, "", ...lines].filter(Boolean).join("\n");
   };
 
-  const share = async () => {
+  const copy = async () => {
     const text = build();
     try {
-      if (navigator.share) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else if (navigator.share) {
         await navigator.share({ title, text });
         return;
+      } else {
+        return;
       }
-      await navigator.clipboard.writeText(text);
       setDone(true);
       setTimeout(() => setDone(false), 2000);
       toast({
-        message: `Copied ${students.length} names to the clipboard`,
+        message: `Copied ${students.length} name${students.length === 1 ? "" : "s"}`,
         tone: "success",
       });
     } catch {
-      // A cancelled share sheet is not an error worth reporting.
+      // A denied clipboard or cancelled share sheet isn't worth reporting.
     }
   };
 
-  if (students.length === 0) return null;
-
   return (
     <button
-      onClick={share}
-      className="flex h-9 items-center gap-1.5 rounded-full bg-stone-100 px-3.5 text-xs font-bold text-stone-700 transition-colors hover:bg-stone-200"
+      type="button"
+      onClick={copy}
+      disabled={students.length === 0}
+      className={BIG_BUTTON}
     >
-      {done ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-      {done ? "Copied" : "Share list"}
+      {done ? <Check /> : <Copy />}
+      {done ? "Copied" : "Copy names"}
     </button>
   );
 }
