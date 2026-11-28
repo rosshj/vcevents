@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
-import { Check, UserCheck } from "@/components/nucleo";
+import { Check, Undo2, UserCheck } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { StudentIdentity } from "@/components/identity";
 import { repo } from "@/lib/repo";
@@ -18,8 +18,9 @@ import { BOTTOM_SHEET_IDS, BottomSheet } from "@/components/ui/sheet";
 import { BIG_BUTTON, SectionLabel } from "@/components/ui/kit";
 import { useToast } from "@/components/ui/toast";
 import { StudentForm } from "@/components/student-form";
-import { DATA_CHANGED_EVENT } from "@/lib/data-events";
+import { DATA_CHANGED_EVENT, announceCheckin } from "@/lib/data-events";
 import { houseVars } from "@/lib/config";
+import { canUndoCheckin } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
 interface StudentSheetContextValue {
@@ -106,9 +107,22 @@ function SheetBody({
   }
 
   const name = `${student.firstName} ${student.lastName}`;
-  const alreadyInActive =
-    activeEvent != null &&
-    (history?.some((h) => h.checkin.eventId === activeEvent.id) ?? false);
+  const activeCheckin =
+    activeEvent != null
+      ? history?.find((h) => h.checkin.eventId === activeEvent.id)?.checkin ??
+        null
+      : null;
+  const alreadyInActive = activeCheckin != null;
+  const canUndo = canUndoCheckin(session.role);
+
+  // Undo in place: the card flips back to "Check in" and every list
+  // listening for data changes (scanner search, event feed) follows.
+  const undoActive = async () => {
+    if (!activeCheckin) return;
+    await repo.undoCheckin(activeCheckin.id);
+    setHistory((h) => h?.filter((r) => r.checkin.id !== activeCheckin.id) ?? h);
+    window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
+  };
 
   const checkInNow = async () => {
     if (!activeEvent) return;
@@ -122,6 +136,16 @@ function SheetBody({
     onClose();
     if (result.status === "created") {
       const checkinId = result.checkin.id;
+      // Opened from the scanner: its footer shows the check-in and Undo.
+      if (
+        announceCheckin({
+          studentId: student.id,
+          checkinId,
+          eventId: activeEvent.id,
+        })
+      ) {
+        return;
+      }
       toast({
         message: `${name} checked in`,
         tone: "success",
@@ -164,6 +188,16 @@ function SheetBody({
               <p className="truncate text-center text-xs text-ink-2">
                 at {activeEvent.name}
               </p>
+              {canUndo && (
+                <button
+                  type="button"
+                  onClick={() => void undoActive()}
+                  className="bg-house-raised mx-auto mt-1 flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold text-ink transition-[filter] hover:brightness-110"
+                >
+                  <Undo2 className="h-[15px] w-[15px] [--nucleo-stroke-width:2.2]" />
+                  Undo check-in
+                </button>
+              )}
             </div>
           ) : (
             <div className="flex flex-col gap-2">

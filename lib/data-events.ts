@@ -14,3 +14,27 @@ export function notifyDataChanged() {
     window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
   }
 }
+
+/**
+ * A check-in made outside the scanner (the student card). The open scanner
+ * claims it with preventDefault() and shows it in its own footer with
+ * Undo; unclaimed, the caller falls back to an app toast. The scanner
+ * never gets a full-screen toast over its camera.
+ */
+export const CHECKIN_MADE_EVENT = "vc:checkin-made";
+
+export interface CheckinMadeDetail {
+  studentId: string;
+  checkinId: string;
+  eventId: string;
+}
+
+/** Returns true when an open scanner took over the feedback. */
+export function announceCheckin(detail: CheckinMadeDetail): boolean {
+  if (typeof window === "undefined") return false;
+  const ev = new CustomEvent<CheckinMadeDetail>(CHECKIN_MADE_EVENT, {
+    detail,
+    cancelable: true,
+  });
+  return !window.dispatchEvent(ev);
+}

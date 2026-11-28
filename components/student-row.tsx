@@ -110,7 +110,12 @@ export function StudentRow({
   );
   if (onClick && rightInteractive) {
     return (
-      <div className={cn(cls, "hover:bg-card")}>
+      <div
+        className={cn(
+          cls,
+          surface === "scanner" ? "hover:bg-white/[0.07]" : "hover:bg-card"
+        )}
+      >
         <button
           type="button"
           onClick={onClick}

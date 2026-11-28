@@ -46,9 +46,13 @@ import { relativeTime } from "@/lib/format";
 import { repo } from "@/lib/repo";
 import { decodePassPayload } from "@/lib/qr";
 import type { House, SchoolEvent, Student } from "@/lib/types";
-import { useToast } from "@/components/ui/toast";
+import { useStudentSheet } from "@/components/student-sheet";
 import { cn } from "@/lib/utils";
-import { DATA_CHANGED_EVENT } from "@/lib/data-events";
+import {
+  CHECKIN_MADE_EVENT,
+  DATA_CHANGED_EVENT,
+  type CheckinMadeDetail,
+} from "@/lib/data-events";
 import { houseShades } from "@/lib/config";
 
 /**
@@ -140,6 +144,12 @@ type Overlay =
   | { kind: "duplicate"; student: Student; at: string }
   | { kind: "unknown"; code: string };
 
+/** Shown in the footer for a moment after an undo. */
+interface UndoNotice {
+  name: string;
+  at: number;
+}
+
 interface LastCheckin {
   student: Student;
   at: number;
@@ -177,7 +187,6 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
   const { expanded, mode, setMode, expand, collapse, prospectEventId } =
     useScanner();
   const { ready, session, setActiveEventId } = useSession();
-  const { toast } = useToast();
   // The shown event: the one being operated, else a detail page's
   // prospect.
   const [activeOp, setActiveOp] = useState<{
@@ -190,6 +199,7 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
     count: number;
   } | null>(null);
   const [lastCheckin, setLastCheckin] = useState<LastCheckin | null>(null);
+  const [undoNotice, setUndoNotice] = useState<UndoNotice | null>(null);
 
   const targetId = session.activeEventId ?? prospectEventId;
 
@@ -248,6 +258,9 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
 
   // Undo the most recent check-in straight from the sheet — no need to
   // minimize and hunt for the row in the event's feed.
+  // The confirmation stays inside the scanner's own footer: an app-wide
+  // toast is a full-screen layer, and iOS Safari can paint it as a white
+  // block over the live camera video.
   const undoLast = useCallback(async () => {
     if (!last) return;
     await repo.undoCheckin(last.checkinId);
@@ -255,12 +268,56 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
       s ? { ...s, count: Math.max(0, s.count - 1) } : s
     );
     setLastCheckin(null);
-    window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
-    toast({
-      message: `Undid check-in for ${last.student.firstName} ${last.student.lastName}`,
-      tone: "warning",
+    setUndoNotice({
+      name: `${last.student.firstName} ${last.student.lastName}`,
+      at: Date.now(),
     });
-  }, [last, toast]);
+    window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT));
+  }, [last]);
+
+  useEffect(() => {
+    if (!undoNotice) return;
+    const t = setTimeout(() => setUndoNotice(null), 2500);
+    return () => clearTimeout(t);
+  }, [undoNotice]);
+
+  // A check-in undone somewhere else (the student card) must take the
+  // "last check-in" pill with it, or its Undo would point at nothing.
+  useEffect(() => {
+    if (!last) return;
+    const verify = () => {
+      void repo.listCheckins(last.eventId).then((checkins) => {
+        if (!checkins.some((c) => c.id === last.checkinId)) {
+          setLastCheckin((cur) =>
+            cur?.checkinId === last.checkinId ? null : cur
+          );
+        }
+      });
+    };
+    window.addEventListener(DATA_CHANGED_EVENT, verify);
+    return () => window.removeEventListener(DATA_CHANGED_EVENT, verify);
+  }, [last]);
+
+  const notice = undoNotice && !last ? undoNotice : null;
+
+  // Check-ins made on the student card while the scanner is up land in
+  // the scanner's footer (with Undo) instead of an app toast.
+  useEffect(() => {
+    if (!expanded || !eventId) return;
+    const onMade = (e: Event) => {
+      const { studentId, checkinId, eventId: evId } = (
+        e as CustomEvent<CheckinMadeDetail>
+      ).detail;
+      if (evId !== eventId) return;
+      e.preventDefault();
+      void repo.getStudent(studentId).then((student) => {
+        if (student)
+          setLastCheckin({ student, at: Date.now(), eventId: evId, checkinId });
+      });
+    };
+    window.addEventListener(CHECKIN_MADE_EVENT, onMade);
+    return () => window.removeEventListener(CHECKIN_MADE_EVENT, onMade);
+  }, [expanded, eventId]);
 
   const stop = () => {
     setActiveEventId(null);
@@ -298,6 +355,7 @@ export function ScannerSheet({ showBar }: { showBar: boolean }) {
           onModeChange={setMode}
           tally={tally}
           lastCheckin={last}
+          undoNotice={notice}
           onCheckin={onCheckin}
           onUndoLast={undoLast}
           onExpand={openSheet}
@@ -356,6 +414,7 @@ function ScannerSurface({
   onModeChange,
   tally,
   lastCheckin,
+  undoNotice,
   onCheckin,
   onUndoLast,
   onExpand,
@@ -369,6 +428,7 @@ function ScannerSurface({
   onModeChange: (mode: ScanMode) => void;
   tally: number | null;
   lastCheckin: LastCheckin | null;
+  undoNotice: UndoNotice | null;
   onCheckin: (student: Student, checkinId: string) => void;
   onUndoLast: () => void;
   onExpand: () => void;
@@ -626,6 +686,7 @@ function ScannerSurface({
                     onModeChange={onModeChange}
                     tally={tally}
                     lastCheckin={lastCheckin}
+                    undoNotice={undoNotice}
                     onCheckin={onCheckin}
                     onUndoLast={onUndoLast}
                     onCollapse={onCollapse}
@@ -696,6 +757,7 @@ function SheetContent({
   onModeChange,
   tally,
   lastCheckin,
+  undoNotice,
   onCheckin,
   onUndoLast,
   onCollapse,
@@ -706,6 +768,7 @@ function SheetContent({
   onModeChange: (mode: ScanMode) => void;
   tally: number | null;
   lastCheckin: LastCheckin | null;
+  undoNotice: UndoNotice | null;
   onCheckin: (student: Student, checkinId: string) => void;
   onUndoLast: () => void;
   onCollapse: () => void;
@@ -932,7 +995,10 @@ function SheetContent({
 
   // While typing in Search, the footer yields its space to the results.
   const chromeYields = keyboardInset > 0 && mode === "search";
-  const showLastPill = mode === "scan" && lastCheckin && !overlay;
+  // Scan and Search share the footer: the latest check-in with its Undo,
+  // then a brief confirmation once it's undone.
+  const showLastPill = Boolean(lastCheckin) && !overlay;
+  const showNotice = !showLastPill && Boolean(undoNotice) && !overlay;
 
   return (
     <div
@@ -1076,7 +1142,18 @@ function SheetContent({
           chromeYields && "hidden"
         )}
       >
-        {showLastPill && (
+        {showNotice && undoNotice && (
+          <div
+            role="status"
+            className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(245,158,11,0.14)] py-2.5 pl-[18px] pr-4"
+          >
+            <Undo2 className="h-4 w-4 shrink-0 text-[#fcd34d] [--nucleo-stroke-width:2.2]" />
+            <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#fcd34d]">
+              Undid check-in for {undoNotice.name}
+            </span>
+          </div>
+        )}
+        {showLastPill && lastCheckin && (
           <div className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(52,211,153,0.12)] py-2.5 pl-[18px] pr-2.5">
             <Check className="h-4 w-4 shrink-0 text-[#6ee7b7] [--nucleo-stroke-width:2.6]" />
             <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#6ee7b7]">
@@ -1196,20 +1273,28 @@ function SearchPanel({
   onCheckin: (student: Student, checkinId: string) => void;
 }) {
   const { session, houseById } = useSession();
+  const { openStudent } = useStudentSheet();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Student[]>([]);
   const [here, setHere] = useState<Set<string>>(() => new Set());
 
   // Pre-mark rows for students already checked in to this event. Rebuilt
   // from scratch so statuses never carry over from a previous event.
+  // Also rebuilt on every data change, so an undo (footer pill or student
+  // card) puts the row's Check in button back.
   useEffect(() => {
     let cancelled = false;
-    void repo.listCheckins(event.id).then((checkins) => {
-      if (cancelled) return;
-      setHere(new Set(checkins.map((c) => c.studentId)));
-    });
+    const load = () => {
+      void repo.listCheckins(event.id).then((checkins) => {
+        if (cancelled) return;
+        setHere(new Set(checkins.map((c) => c.studentId)));
+      });
+    };
+    load();
+    window.addEventListener(DATA_CHANGED_EVENT, load);
     return () => {
       cancelled = true;
+      window.removeEventListener(DATA_CHANGED_EVENT, load);
     };
   }, [event.id]);
 
@@ -1300,6 +1385,8 @@ function SearchPanel({
                     color={house?.color}
                     name={name}
                     meta={studentMeta(s.grade, house?.name)}
+                    onClick={() => openStudent(s.id)}
+                    rightInteractive
                     right={
                       here.has(s.id) ? (
                         <HereMark onScanner />
