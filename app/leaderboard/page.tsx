@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ChevronRight, Crown, Plus } from "lucide-react";
+import { ChevronRight, Crown, Plus } from "@/components/nucleo";
 import { usePageChrome } from "@/components/page-header";
 import { useSession } from "@/components/session-provider";
 import { useHouseSheet } from "@/components/house-sheet";

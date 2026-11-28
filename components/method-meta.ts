@@ -1,4 +1,4 @@
-import { Keyboard, QrCode, ScanBarcode } from "lucide-react";
+import { Keyboard, QrCode, ScanBarcode } from "@/components/nucleo";
 import type { CheckinMethod } from "@/lib/types";
 
 /** Display metadata for how a check-in happened — shared by every list. */

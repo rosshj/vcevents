@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FileUp } from "lucide-react";
+import { FileUp } from "@/components/nucleo";
 import { Guard, Screen } from "@/components/guard";
 import { usePageHeader } from "@/components/page-header";
 import { canImportCsv } from "@/lib/permissions";

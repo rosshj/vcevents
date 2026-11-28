@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "@/components/nucleo";
 import { repo } from "@/lib/repo";
 import { todayString } from "@/lib/format";
 import type { EventTier, SchoolEvent } from "@/lib/types";

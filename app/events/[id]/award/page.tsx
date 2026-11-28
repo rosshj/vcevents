@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { Check, Trophy } from "lucide-react";
+import { Check, Trophy } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { Guard, Screen } from "@/components/guard";
 import { usePageHeader } from "@/components/page-header";

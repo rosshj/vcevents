@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { CalendarDays, CheckCircle2 } from "lucide-react";
+import { CalendarDays, CheckCircle2 } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { Guard } from "@/components/guard";
 import { useThemeColor } from "@/components/use-theme-color";

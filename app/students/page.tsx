@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FileUp, UserPlus } from "lucide-react";
+import { FileUp, UserPlus } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { useStudentSheet } from "@/components/student-sheet";
 import { usePageChrome } from "@/components/page-header";

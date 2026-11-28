@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/nucleo";
 
 /**
  * The app's standard tappable student row: house dot, name line, meta

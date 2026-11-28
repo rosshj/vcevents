@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Share2 } from "lucide-react";
+import { Check, Share2 } from "@/components/nucleo";
 import { useToast } from "@/components/ui/toast";
 import type { Student } from "@/lib/types";
 import type { House } from "@/lib/types";

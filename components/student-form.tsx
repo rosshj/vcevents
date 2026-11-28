@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, UserPlus } from "lucide-react";
+import { Check, UserPlus } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { repo } from "@/lib/repo";
 import { GRADES } from "@/lib/config";

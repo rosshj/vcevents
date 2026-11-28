@@ -1,7 +1,7 @@
 "use client";
 
 import { Select as BaseSelect } from "@base-ui/react/select";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@/components/nucleo";
 import { cn } from "@/lib/utils";
 
 export interface SelectItem {

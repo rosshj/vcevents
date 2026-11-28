@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { ROLE_LABELS } from "@/lib/permissions";
 import type { Role } from "@/lib/types";

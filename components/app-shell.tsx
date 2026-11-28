@@ -12,7 +12,7 @@ import {
   Sparkles,
   Trophy,
   Users,
-} from "lucide-react";
+} from "@/components/nucleo";
 import { motion } from "framer-motion";
 import { useSession } from "@/components/session-provider";
 import {

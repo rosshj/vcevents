@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 import { Toast } from "@base-ui/react/toast";
-import { Check, TriangleAlert, Undo2 } from "lucide-react";
+import { Check, TriangleAlert, Undo2 } from "@/components/nucleo";
 import { cn } from "@/lib/utils";
 
 /**

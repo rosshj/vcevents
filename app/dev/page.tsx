@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import JsBarcode from "jsbarcode";
 import QRCode from "qrcode";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { RefreshCw, TriangleAlert } from "@/components/nucleo";
 import { useSession } from "@/components/session-provider";
 import { repo } from "@/lib/repo";
 import { encodePassPayload } from "@/lib/qr";
