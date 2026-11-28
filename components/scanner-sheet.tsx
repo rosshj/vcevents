@@ -158,6 +158,14 @@ interface LastCheckin {
   checkinId: string;
 }
 
+/** Footer pills: quick, with a slight settle — not a wobble. */
+const FOOTER_SPRING = {
+  type: "spring",
+  stiffness: 520,
+  damping: 22,
+  mass: 0.9,
+} as const;
+
 /** Short feedback tones so operators don't have to look at the screen. */
 function beep(kind: Overlay["kind"]) {
   try {
@@ -999,6 +1007,11 @@ function SheetContent({
   // then a brief confirmation once it's undone.
   const showLastPill = Boolean(lastCheckin) && !overlay;
   const showNotice = !showLastPill && Boolean(undoNotice) && !overlay;
+  const footerKey = showLastPill
+    ? `last-${lastCheckin?.checkinId}`
+    : showNotice
+      ? `undo-${undoNotice?.at}`
+      : null;
 
   return (
     <div
@@ -1138,38 +1151,75 @@ function SheetContent({
 
       <div
         className={cn(
-          "flex shrink-0 flex-col items-center gap-2.5 px-4 pt-3.5 pb-[max(34px,var(--sab))]",
+          "flex shrink-0 flex-col items-center px-4 pt-3.5 pb-[max(34px,var(--sab))]",
           chromeYields && "hidden"
         )}
       >
-        {showNotice && undoNotice && (
-          <div
-            role="status"
-            className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(245,158,11,0.14)] py-2.5 pl-[18px] pr-4"
-          >
-            <Undo2 className="h-4 w-4 shrink-0 text-[#fcd34d] [--nucleo-stroke-width:2.2]" />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#fcd34d]">
-              Undid check-in for {undoNotice.name}
-            </span>
-          </div>
-        )}
-        {showLastPill && lastCheckin && (
-          <div className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(52,211,153,0.12)] py-2.5 pl-[18px] pr-2.5">
-            <Check className="h-4 w-4 shrink-0 text-[#6ee7b7] [--nucleo-stroke-width:2.6]" />
-            <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#6ee7b7]">
-              {lastCheckin.student.firstName} {lastCheckin.student.lastName}
-            </span>
-            <button
-              type="button"
-              onClick={onUndoLast}
-              aria-label={`Undo check-in for ${lastCheckin.student.firstName} ${lastCheckin.student.lastName}`}
-              className="flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-[rgba(52,211,153,0.16)] px-3 text-xs font-bold text-[#a7f3d0] hover:bg-[rgba(52,211,153,0.24)]"
+        {/* The slot opens smoothly (so the list or camera above eases
+            rather than jumps), and each pill springs in with a slight
+            settle. Swapping check-in → undo notice crossfades in place. */}
+        <AnimatePresence initial={false}>
+          {footerKey && (
+            <motion.div
+              key="footer-slot"
+              className="w-full"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{
+                height: { duration: 0.32, ease: [0.32, 0.72, 0, 1] },
+                opacity: { duration: 0.18 },
+              }}
             >
-              <Undo2 className="h-3.5 w-3.5 [--nucleo-stroke-width:2.2]" />
-              Undo
-            </button>
-          </div>
-        )}
+              <div className="relative pb-2.5">
+                <AnimatePresence mode="popLayout">
+                  <motion.div
+                    key={footerKey}
+                    initial={{ opacity: 0, y: 18, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{
+                      opacity: 0,
+                      y: -8,
+                      scale: 0.97,
+                      transition: { duration: 0.16 },
+                    }}
+                    transition={FOOTER_SPRING}
+                    className="w-full"
+                  >
+                    {showNotice && undoNotice ? (
+                      <div
+                        role="status"
+                        className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(245,158,11,0.14)] py-2.5 pl-[18px] pr-4"
+                      >
+                        <Undo2 className="h-4 w-4 shrink-0 text-[#fcd34d] [--nucleo-stroke-width:2.2]" />
+                        <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#fcd34d]">
+                          Undid check-in for {undoNotice.name}
+                        </span>
+                      </div>
+                    ) : lastCheckin ? (
+                      <div className="flex w-full items-center gap-2.5 rounded-full bg-[rgba(52,211,153,0.12)] py-2.5 pl-[18px] pr-2.5">
+                        <Check className="h-4 w-4 shrink-0 text-[#6ee7b7] [--nucleo-stroke-width:2.6]" />
+                        <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-[#6ee7b7]">
+                          {lastCheckin.student.firstName}{" "}
+                          {lastCheckin.student.lastName}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={onUndoLast}
+                          aria-label={`Undo check-in for ${lastCheckin.student.firstName} ${lastCheckin.student.lastName}`}
+                          className="flex h-[30px] shrink-0 items-center gap-1 rounded-full bg-[rgba(52,211,153,0.16)] px-3 text-xs font-bold text-[#a7f3d0] hover:bg-[rgba(52,211,153,0.24)]"
+                        >
+                          <Undo2 className="h-3.5 w-3.5 [--nucleo-stroke-width:2.2]" />
+                          Undo
+                        </button>
+                      </div>
+                    ) : null}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
         <p className="text-[15px] text-white/55">
           <span className="text-[22px] font-black tabular-nums text-[#f5f5f4]">
             {tally ?? "–"}
@@ -1318,6 +1368,26 @@ function SearchPanel({
 
   const shown = results.slice(0, RESULT_CAP);
 
+  // Fade the list's edges only where more rows hide beyond them.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [fades, setFades] = useState({ top: false, bottom: false });
+  const updateFades = useCallback(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 2;
+    const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2;
+    setFades((f) => (f.top === top && f.bottom === bottom ? f : { top, bottom }));
+  }, []);
+  useEffect(() => {
+    updateFades();
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(updateFades);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [updateFades, shown.length]);
+
   const checkIn = async (student: Student) => {
     const result = await repo.createCheckin({
       eventId: event.id,
@@ -1358,8 +1428,16 @@ function SearchPanel({
         />
       </label>
       <div
+        ref={listRef}
         data-scroll-region
-        className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
+        onScroll={updateFades}
+        className="scroll-fade mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2"
+        style={
+          {
+            "--fade-top": fades.top ? "28px" : "0px",
+            "--fade-bottom": fades.bottom ? "36px" : "0px",
+          } as React.CSSProperties
+        }
       >
         {shown.length === 0 ? (
           <p className="py-8 text-center text-sm text-white/50">
