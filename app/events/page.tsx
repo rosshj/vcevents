@@ -7,6 +7,7 @@ import { useSession } from "@/components/session-provider";
 import { useEventSheet } from "@/components/event-sheet";
 import { usePageChrome } from "@/components/page-header";
 import { Guard, Screen } from "@/components/guard";
+import { ScrollEdgeFades } from "@/components/scroll-edge-fades";
 import {
   DateTile,
   LiveDot,
@@ -227,6 +228,7 @@ function EventsScreen() {
 
   return (
     <Screen className="flex flex-col gap-3">
+      <ScrollEdgeFades />
       {hero && <TodayHero row={hero} houses={houses} />}
       {nextUp && <NextUpHero row={nextUp} />}
 
